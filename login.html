@@ -163,32 +163,24 @@
             line-height: 1.55;
         }
         .login-content { margin-top: 32px; }
-        .google-btn {
-            width: 100%;
+        .google-btn-wrap {
             min-height: 52px;
-            padding: 14px;
-            background: #fff;
-            border: 1.5px solid var(--line);
-            border-radius: 12px;
-            cursor: pointer;
-            font-family: inherit;
-            font-size: 15.5px;
-            font-weight: 700;
-            color: var(--ink);
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 12px;
-            transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
         }
-        .google-btn:hover {
-            border-color: var(--brand);
-            box-shadow: 0 8px 24px rgba(10, 148, 176, 0.16);
-            transform: translateY(-1px);
+        #googleLoginBtn { display: flex; justify-content: center; width: 100%; }
+        .google-btn-placeholder {
+            margin: 0;
+            font-size: 14px;
+            color: var(--ink-soft);
         }
-        .google-btn:focus-visible {
-            outline: 3px solid rgba(10, 148, 176, 0.35);
-            outline-offset: 2px;
+        .account-hint {
+            margin: 12px 0 0;
+            text-align: center;
+            font-size: 13px;
+            line-height: 1.5;
+            color: var(--ink-soft);
         }
         .secure-note {
             margin-top: 18px;
@@ -313,16 +305,12 @@
                     <div class="notice info-notice" id="infoNotice" role="status"></div>
                     <div class="error-message" id="errorMessage" role="alert"></div>
 
-                    <!-- Login con Google -->
-                    <button class="google-btn" id="googleLoginBtn">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-                            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-                            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-                            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-                        </svg>
-                        Continuar con Google
-                    </button>
+                    <!-- Login con Google: botón oficial de Google (abre el selector de cuentas) -->
+                    <div class="google-btn-wrap" id="googleBtnWrap">
+                        <div id="googleLoginBtn" aria-label="Continuar con Google"></div>
+                        <p class="google-btn-placeholder" id="googleBtnPlaceholder">Cargando acceso con Google…</p>
+                    </div>
+                    <p class="account-hint">¿Te ingresa con otra cuenta? En la ventana de Google elige <strong>“Usar otra cuenta”</strong>.</p>
 
                     <!-- Loading -->
                     <div class="loading" id="loadingBox">
@@ -346,37 +334,56 @@
     <script src="supabase-config.js?v=20261022_v1"></script>
     <script>
         const googleLoginBtn = document.getElementById('googleLoginBtn');
+        const googleBtnPlaceholder = document.getElementById('googleBtnPlaceholder');
         const errorMessage = document.getElementById('errorMessage');
         const loadingBox = document.getElementById('loadingBox');
 
-        // Google Login
-        googleLoginBtn.addEventListener('click', () => {
-            if (window.google?.accounts?.id) {
-                window.google.accounts.id.initialize({
-                    client_id: window.GOOGLE_CLIENT_ID || '',
-                    callback: handleCredentialResponse
-                });
-                window.google.accounts.id.renderButton(googleLoginBtn, {
-                    theme: "outline",
-                    size: "large",
-                    text: "signin"
-                });
-                // Trigger the prompt
-                window.google.accounts.id.prompt();
-            }
-        });
-
-        // Inicializar Google Sign-In
+        // Inicializar Google Sign-In con el botón oficial.
+        // Antes se usaba el aviso automático "One Tap" (prompt): Google lo bloquea por días si alguien
+        // lo cierra, y solo ofrece la cuenta abierta en Chrome. Por eso a algunos no les dejaba entrar
+        // y no había forma de cambiar de cuenta. El botón oficial siempre abre el selector de cuentas.
+        let googleListo = false;
         function initGoogleSignIn() {
-            if (window.google?.accounts?.id && window.GOOGLE_CLIENT_ID) {
-                window.google.accounts.id.initialize({
-                    client_id: window.GOOGLE_CLIENT_ID,
-                    callback: handleCredentialResponse
-                });
-                
-                // Auto-prompt el sign-in
-                window.google.accounts.id.prompt();
+            if (googleListo) return true;
+            if (!window.google?.accounts?.id) return false;
+            if (!window.GOOGLE_CLIENT_ID) {
+                googleBtnPlaceholder.textContent = 'Falta la configuración de Google. Contacta al administrador.';
+                return true;
             }
+            window.google.accounts.id.initialize({
+                client_id: window.GOOGLE_CLIENT_ID,
+                callback: handleCredentialResponse,
+                auto_select: false,
+                cancel_on_tap_outside: true,
+                ux_mode: 'popup'
+            });
+            // No reutilizar en silencio la última cuenta usada
+            window.google.accounts.id.disableAutoSelect();
+
+            const ancho = Math.max(220, Math.min(400, googleLoginBtn.clientWidth || 320));
+            window.google.accounts.id.renderButton(googleLoginBtn, {
+                type: 'standard',
+                theme: 'outline',
+                size: 'large',
+                text: 'continue_with',
+                shape: 'rectangular',
+                logo_alignment: 'center',
+                locale: 'es',
+                width: ancho
+            });
+            googleBtnPlaceholder.remove();
+            googleListo = true;
+            return true;
+        }
+
+        // El script de Google carga async: esperar hasta ~10 s
+        function esperarGoogle(intentos = 0) {
+            if (initGoogleSignIn()) return;
+            if (intentos >= 50) {
+                googleBtnPlaceholder.textContent = 'No se pudo cargar Google. Revisa tu conexión o desactiva bloqueadores y recarga la página.';
+                return;
+            }
+            setTimeout(() => esperarGoogle(intentos + 1), 200);
         }
 
         // Callback para Google Sign-In
@@ -470,8 +477,7 @@
             if (sessionStorage.getItem('isLoggedIn')) {
                 window.location.href = 'bienvenida.html';
             } else {
-                // Inicializar Google Sign-In
-                initGoogleSignIn();
+                esperarGoogle();
             }
         });
     </script>
