@@ -278,11 +278,46 @@ class ReportePisoPelvico {
         return this._adjuntosListos;
     }
 
+    // Trae los adjuntos de una valoración guardada (nombre y ruta) y los descarga del Storage
+    cargarAdjuntosDeReporte(id) {
+        this._adjuntosListos = (async () => {
+            for (let i = 0; i < 40 && !window.supabaseClient?.supabase; i++) await new Promise(r => setTimeout(r, 150));
+            if (!window.supabaseClient?.supabase) return;
+            try {
+                const { data, error } = await window.supabaseClient.supabase
+                    .from('reportes')
+                    .select('archivo_adjunto, tipo_archivo_adjunto')
+                    .eq('id', id)
+                    .maybeSingle();
+                if (error || !data?.archivo_adjunto) return;
+                let lista = [];
+                try {
+                    const parsed = JSON.parse(data.archivo_adjunto);
+                    if (Array.isArray(parsed)) lista = parsed;
+                } catch (e) {
+                    if (String(data.archivo_adjunto).startsWith('data:')) {
+                        lista = [{ nombre: 'adjunto', tipo: data.tipo_archivo_adjunto || 'application/octet-stream', data: data.archivo_adjunto }];
+                    }
+                }
+                if (!lista.length) return;
+                // Si mientras tanto agregaron archivos nuevos, se conservan
+                this.adjuntos = [...lista, ...(this.adjuntos || [])];
+                this.mostrarAdjuntosCargados();
+                await this.prepararAdjuntos();
+            } catch (e) {
+                console.error('Error cargando adjuntos de la valoración:', e);
+            }
+        })();
+        return this._adjuntosListos;
+    }
+
     loadDataFromObject(data) {
         // Evita avisar "paciente existente" sobre el mismo reporte que se está editando
         if (data && data.cc) document.body.dataset.cedulaCargada = String(data.cc).trim();
         if (data && Object.prototype.hasOwnProperty.call(data, '__reporteId')) {
             Kinetiq.marcarEdicion(this, data.__reporteId, data.__fechaValoracion);
+            // Abierta desde Inicio o el buscador: los adjuntos no vienen; traerlos de la base
+            if (data.__reporteId && !(this.adjuntos && this.adjuntos.length)) this.cargarAdjuntosDeReporte(data.__reporteId);
         }
         Object.keys(data).forEach(key => {
             if (key === 'checkboxGroups' || key === 'radioGroups') return;
