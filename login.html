@@ -380,7 +380,7 @@
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="env-config.js?v=20261012"></script>
-    <script src="supabase-config.js?v=20261022_v1"></script>
+    <script src="supabase-config.js?v=20261128_v2"></script>
     <script>
         const googleLoginBtn = document.getElementById('googleLoginBtn');
         const googleBtnWrap = document.getElementById('googleBtnWrap');
@@ -472,6 +472,8 @@
                 );
                 const userData = JSON.parse(jsonPayload);
 
+                let allowedUserAdmin = false;
+
                 // 1. Iniciar sesión en Supabase con el token de Google
                 if (window.supabaseClient?.supabase) {
                     const { data: authData, error: authError } = await window.supabaseClient.supabase.auth.signInWithIdToken({
@@ -495,10 +497,11 @@
                     const userEmail = authData.user.email || userData.email;
                     const { data: allowedUser, error: checkError } = await window.supabaseClient.supabase
                         .from('allowed_users')
-                        .select('email')
+                        .select('email, is_admin')
                         .ilike('email', userEmail)
                         .maybeSingle();
                     
+                    allowedUserAdmin = allowedUser?.is_admin === true;
                     if (checkError || !allowedUser) {
                         console.warn('Usuario no autorizado:', userEmail);
                         await window.supabaseClient.supabase.auth.signOut();
@@ -516,6 +519,8 @@
                 sessionStorage.setItem('userName', userData.name);
                 sessionStorage.setItem('userPicture', userData.picture);
                 sessionStorage.setItem('isLoggedIn', 'true');
+                // Para mostrar el botón "Accesos" al instante (la BD lo vuelve a verificar)
+                if (allowedUserAdmin) sessionStorage.setItem('isAdmin', '1');
 
                 // Redirigir a bienvenida
                 setTimeout(() => {

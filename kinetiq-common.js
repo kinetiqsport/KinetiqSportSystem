@@ -602,7 +602,16 @@
     // ---------- Botones de opciones (reemplazan desplegables cortos) ----------
     // <select data-botones> se muestra como botones; data-botones="compacto" para filas de números.
     // El <select> sigue existiendo (oculto), así que guardar, cargar y el PDF no cambian.
-    const ICONOS_OPCION = { si: '✓', no: '✕', femenino: '♀', masculino: '♂', parcialmente: '◐' };
+    // Íconos dibujados (SVG) en vez de caracteres como ♂ ♀: esos símbolos no están en la fuente
+    // de la clínica y cada navegador los dibujaba distinto (diminutos, cortados o como emoji de color).
+    const svgIcono = trazo => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${trazo}</svg>`;
+    const ICONOS_OPCION = {
+        si: svgIcono('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+        no: svgIcono('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
+        masculino: svgIcono('<circle cx="10" cy="14" r="5.5"/><path d="M14 10l6-6M15 4h5v5"/>'),
+        femenino: svgIcono('<circle cx="12" cy="9" r="5.5"/><path d="M12 14.5V22M8.5 18.5h7"/>'),
+        parcialmente: svgIcono('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/>')
+    };
 
     // Sexo: "♂ M", "♀ F" y "Otro ▾" con el resto de opciones (No binario, Intersexual…).
     // Al elegir una del menú, el tercer botón muestra su abreviatura (NB, IS, PND, N/E).
@@ -824,41 +833,151 @@
 
         const { data, error } = await window.supabaseClient.supabase
             .from('reportes')
-            .select('cedula, nombre, apellido, tipo_reporte, reporte_json, fecha_modificacion')
+            .select('id, cedula, nombre, apellido, tipo_reporte, reporte_json, fecha_creacion, fecha_modificacion')
             .eq('cedula', cedula)
-            .order('fecha_modificacion', { ascending: false });
+            .order('fecha_creacion', { ascending: false });
         const campo = document.getElementById('cc');
         if (error || !data?.length || !campo || campo.value.trim() !== cedula) return;
 
-        const mismo = data.find(r => (r.tipo_reporte || 'pisada') === modulo);
-        const ref = mismo || data[0];
+        const mismos = ordenarValoraciones(data.filter(r => (r.tipo_reporte || 'pisada') === modulo));
+        const mismo = mismos[0];
+        const ref = mismo || ordenarValoraciones(data)[0];
         const nombre = escapeHtml(`${ref.reporte_json?.nombre || ref.nombre || ''} ${ref.reporte_json?.apellido || ref.apellido || ''}`.trim() || 'Este paciente');
+        const n = mismos.length;
         const texto = mismo
-            ? `<strong>${nombre}</strong> ya tiene una ${NOMBRE_MODULO[modulo]} (${fechaCorta(mismo.fecha_modificacion)}). Si guardas este formulario, <strong>la reemplazas</strong>.`
-            : `<strong>${nombre}</strong> ya está registrado (${NOMBRE_MODULO[ref.tipo_reporte || 'pisada']}, ${fechaCorta(ref.fecha_modificacion)}).`;
+            ? `<strong>${nombre}</strong> ya tiene ${n === 1 ? 'una' : n} ${NOMBRE_MODULO[modulo]}${n === 1 ? '' : 'es'} (la última del ${fechaCorta(fechaValoracion(mismo))}). Si guardas este formulario se crea una <strong>valoración nueva</strong>; las anteriores se conservan.`
+            : `<strong>${nombre}</strong> ya está registrado (${NOMBRE_MODULO[ref.tipo_reporte || 'pisada']}, ${fechaCorta(fechaValoracion(ref))}).`;
 
         const ancla = campo.closest('.form-grid-4, .form-grid-2') || campo;
         const aviso = crearAviso('avisoPaciente', ancla, 'afterend', `
-            <span class="aviso-icono" aria-hidden="true">${mismo ? '⚠️' : '👤'}</span>
+            <span class="aviso-icono" aria-hidden="true">👤</span>
             <div class="aviso-texto">${texto}</div>
             <div class="aviso-acciones">
-                ${mismo ? '<button type="button" class="aviso-btn principal" data-accion="abrir">Abrir esa valoración</button>' : ''}
-                <button type="button" class="aviso-btn${mismo ? '' : ' principal'}" data-accion="cargar">Cargar datos generales</button>
+                ${mismo ? '<button type="button" class="aviso-btn" data-accion="abrir">Editar la última</button>' : ''}
+                <button type="button" class="aviso-btn principal" data-accion="cargar">Cargar datos generales</button>
                 <button type="button" class="aviso-cerrar" data-accion="cerrar" aria-label="Cerrar aviso">✕</button>
             </div>`);
-        if (mismo) aviso.classList.add('advertencia');
 
         aviso.addEventListener('click', e => {
             const accion = e.target.closest('[data-accion]')?.dataset.accion;
             if (!accion) return;
             if (accion === 'abrir') {
-                sessionStorage.setItem('reportToLoad', JSON.stringify(mismo.reporte_json || {}));
-                window.location.href = PAGINA_MODULO[modulo];
+                abrirValoracion(mismo);
                 return;
             }
             if (accion === 'cargar') alCargarDatos(ref);
             aviso.remove();
         });
+    }
+
+    // ---------- Historial de valoraciones ----------
+    // Un paciente puede tener varias valoraciones del mismo tipo (una por cada vez que viene).
+    // Su fecha es la de creación: editar una valoración vieja no la vuelve "la actual".
+    function fechaValoracion(r) {
+        return r?.fecha_creacion || r?.fecha_modificacion || null;
+    }
+
+    function ordenarValoraciones(lista) {
+        return [...(lista || [])].sort((a, b) =>
+            (new Date(fechaValoracion(b)) - new Date(fechaValoracion(a))) || ((b.id || 0) - (a.id || 0)));
+    }
+
+    // Abre una valoración concreta en su formulario para editarla
+    function abrirValoracion(r, extra) {
+        if (!r) return;
+        const modulo = r.tipo_reporte || 'pisada';
+        sessionStorage.setItem('reportToLoad', JSON.stringify({
+            ...(r.reporte_json || {}),
+            ...(extra || {}),
+            __reporteId: r.id ?? null,
+            __fechaValoracion: fechaValoracion(r)
+        }));
+        window.location.href = PAGINA_MODULO[modulo] || 'index.html';
+    }
+
+    // Marca en el formulario qué valoración se está editando (o si al guardar se crea una nueva)
+    function marcarEdicion(reporte, id, fecha) {
+        if (!reporte) return;
+        reporte.reporteId = id || null;
+        reporte.fechaValoracionBase = fecha || null;
+        pintarAvisoEdicion(reporte, false);
+    }
+
+    function pintarAvisoEdicion(reporte, comoNueva) {
+        document.getElementById('avisoEdicion')?.remove();
+        const form = document.getElementById('reportForm');
+        if (!form) return;
+        const fecha = reporte.fechaValoracionBase ? fechaCorta(reporte.fechaValoracionBase) : '';
+        if (reporte.reporteId) {
+            const aviso = crearAviso('avisoEdicion', form, 'afterbegin', `
+                <span class="aviso-icono" aria-hidden="true">✏️</span>
+                <div class="aviso-texto">Estás <strong>editando la valoración${fecha ? ` del ${fecha}` : ''}</strong>. Al guardar se actualiza esa misma valoración.</div>
+                <div class="aviso-acciones">
+                    <button type="button" class="aviso-btn principal" data-accion="nueva" title="El paciente volvió: guarda esto como otra valoración y conserva la anterior">Guardar como valoración nueva</button>
+                </div>`);
+            aviso.addEventListener('click', e => {
+                if (e.target.closest('[data-accion]')?.dataset.accion !== 'nueva') return;
+                reporte.reporteId = null;
+                // Los adjuntos eran de la valoración anterior: no se copian a la nueva
+                if (Array.isArray(reporte.adjuntos) && reporte.adjuntos.length) {
+                    reporte.adjuntos = [];
+                    reporte.mostrarAdjuntosCargados?.();
+                }
+                pintarAvisoEdicion(reporte, true);
+            });
+        } else if (comoNueva) {
+            crearAviso('avisoEdicion', form, 'afterbegin', `
+                <span class="aviso-icono" aria-hidden="true">🆕</span>
+                <div class="aviso-texto"><strong>Valoración nueva</strong>${fecha ? `, con los datos de la del ${fecha} como base` : ''}. Al guardar se crea otra valoración y la anterior se conserva.</div>`);
+        }
+    }
+
+    const ETIQUETA_MODULO = { pisada: '👣 Pisada', piso_pelvico: '🪷 Pélvico' };
+
+    // Botones para el buscador de pacientes: la valoración más reciente bien visible y,
+    // si hay más, un desplegable con las anteriores. Devuelve { acciones, lista }.
+    function botonesValoraciones(records) {
+        const acciones = document.createDocumentFragment();
+        const lista = document.createElement('div');
+        lista.className = 'val-anteriores';
+        lista.hidden = true;
+        const tipos = [...new Set(records.map(r => r.tipo_reporte || 'pisada'))];
+        tipos.forEach(tipo => {
+            const vals = ordenarValoraciones(records.filter(r => (r.tipo_reporte || 'pisada') === tipo));
+            const ultima = vals[0];
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'val-btn' + (tipo === 'piso_pelvico' ? ' pelvic' : '');
+            btn.innerHTML = `${ETIQUETA_MODULO[tipo] || tipo}<small>${vals.length > 1 ? 'Actual · ' : ''}${escapeHtml(fechaCorta(fechaValoracion(ultima)))}</small>`;
+            btn.title = 'Abrir la valoración más reciente';
+            btn.addEventListener('click', e => { e.stopPropagation(); abrirValoracion(ultima); });
+            acciones.appendChild(btn);
+
+            if (vals.length > 1) {
+                const toggle = document.createElement('button');
+                toggle.type = 'button';
+                toggle.className = 'val-toggle';
+                toggle.textContent = `Anteriores (${vals.length - 1}) ▾`;
+                toggle.setAttribute('aria-expanded', 'false');
+                toggle.addEventListener('click', e => {
+                    e.stopPropagation();
+                    lista.hidden = !lista.hidden;
+                    toggle.setAttribute('aria-expanded', String(!lista.hidden));
+                });
+                acciones.appendChild(toggle);
+
+                vals.slice(1).forEach(v => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'val-item';
+                    const quien = v.reporte_json?.atendidoPor || v.reporte_json?.atendido_por || '';
+                    b.innerHTML = `<span>${ETIQUETA_MODULO[tipo] || tipo} · ${escapeHtml(fechaCorta(fechaValoracion(v)))}</span>${quien ? `<small>${escapeHtml(quien)}</small>` : ''}<em>Abrir</em>`;
+                    b.addEventListener('click', e => { e.stopPropagation(); abrirValoracion(v); });
+                    lista.appendChild(b);
+                });
+            }
+        });
+        return { acciones, lista: lista.childElementCount ? lista : null };
     }
 
     // ---------- Borrador automático ----------
@@ -891,7 +1010,12 @@
 
         const guardar = () => {
             if (pausado || !editado) return;
-            try { localStorage.setItem(clave, JSON.stringify({ fecha: Date.now(), usuario, datos: reporte.collectFormData() })); } catch (e) {}
+            try {
+                localStorage.setItem(clave, JSON.stringify({
+                    fecha: Date.now(), usuario, datos: reporte.collectFormData(),
+                    reporteId: reporte.reporteId || null, fechaBase: reporte.fechaValoracionBase || null
+                }));
+            } catch (e) {}
         };
         const programar = e => {
             if (!e.isTrusted) return;
@@ -906,6 +1030,10 @@
         // En el celular la pestaña puede cerrarse sin aviso: guardar al salir de ella
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardar(); });
         form.addEventListener('reset', () => {
+            // Limpiar = empezar una valoración nueva
+            reporte.reporteId = null;
+            reporte.fechaValoracionBase = null;
+            document.getElementById('avisoEdicion')?.remove();
             descartarBorrador();
             document.getElementById('avisoBorrador')?.remove();
             pausado = false;
@@ -933,6 +1061,7 @@
             if (!accion) return;
             if (accion === 'recuperar') {
                 reporte.loadDataFromObject(previo.datos);
+                if (previo.reporteId) marcarEdicion(reporte, previo.reporteId, previo.fechaBase);
                 reporte.updateHeaderPatient?.();
                 reporte.calculateIMC?.();
             } else {
@@ -962,6 +1091,12 @@
         especialidadQueRemite,
         textoAMayusculas,
         revisarPacienteExistente,
+        fechaValoracion,
+        fechaCorta,
+        ordenarValoraciones,
+        abrirValoracion,
+        marcarEdicion,
+        botonesValoraciones,
         initBorrador,
         descartarBorrador,
         PREFIJO_BORRADOR,

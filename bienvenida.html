@@ -309,8 +309,8 @@
         }
     </style>
     <script src="env-config.js"></script>
-    <script src="supabase-config.js?v=20261022_v1"></script>
-    <script src="kinetiq-common.js?v=20261023_v12"></script>
+    <script src="supabase-config.js?v=20261128_v2"></script>
+    <script src="kinetiq-common.js?v=20261128_v14"></script>
     <script src="auth-guard.js?v=20261023_v5"></script>
 </head>
 <body>
@@ -487,8 +487,16 @@
 
         function renderRecientes(reportes) {
             const cont = document.getElementById('recentList');
+            // Un paciente con varias valoraciones aparece una sola vez (con la más reciente)
+            const vistos = new Set();
             const recientes = [...reportes]
                 .sort((a, b) => new Date(b.fecha_modificacion || b.fecha_creacion) - new Date(a.fecha_modificacion || a.fecha_creacion))
+                .filter(r => {
+                    const clave = String(r.cedula || r.id);
+                    if (vistos.has(clave)) return false;
+                    vistos.add(clave);
+                    return true;
+                })
                 .slice(0, 4);
 
             if (!recientes.length) {
@@ -515,10 +523,7 @@
                     </span>
                     <span class="recent-tag ${pelvic ? 'pelvic' : ''}">${pelvic ? 'Piso pélvico' : 'Fisio deportiva'}</span>
                 `;
-                item.addEventListener('click', () => {
-                    sessionStorage.setItem('reportToLoad', JSON.stringify(r.reporte_json || {}));
-                    window.location.href = pelvic ? 'reporte-piso-pelvico.html' : 'index.html';
-                });
+                item.addEventListener('click', () => Kinetiq.abrirValoracion(r));
                 cont.appendChild(item);
             });
         }
@@ -568,7 +573,9 @@
             if (!sb) return;
             try {
                 const { data } = await sb.rpc('is_admin');
-                if (data === true) document.getElementById('adminLink').hidden = false;
+                const esAdmin = data === true;
+                document.getElementById('adminLink').hidden = !esAdmin;
+                if (esAdmin) sessionStorage.setItem('isAdmin', '1'); else sessionStorage.removeItem('isAdmin');
             } catch (e) {}
         }
 
@@ -577,6 +584,8 @@
             preloadReportesData();
         }
         if (sessionStorage.getItem('isLoggedIn') && sessionStorage.getItem('demoMode') !== 'true') {
+            // Mostrarlo de una vez si ya se sabe que es admin, para que no aparezca tarde ni mueva el nombre
+            if (sessionStorage.getItem('isAdmin') === '1') document.getElementById('adminLink').hidden = false;
             mostrarLinkAdmin();
         }
     </script>

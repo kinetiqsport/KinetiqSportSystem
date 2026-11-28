@@ -1896,7 +1896,8 @@ body.modulo-pelvico .form-progress-pill.active { outline-color: var(--accent-rin
     color: #fff;
     box-shadow: 0 4px 12px rgba(11, 20, 23, 0.12);
 }
-.opt-icono { font-size: 15px; line-height: 1; }
+.opt-icono { font-size: 15px; line-height: 1; display: inline-flex; align-items: center; }
+.opt-icono svg { display: block; flex: none; }
 .opt-btn.opt-si .opt-icono { color: #2E9E5B; }
 .opt-btn.opt-no .opt-icono { color: #C62828; }
 .opt-btn.selected .opt-icono { color: #fff; }
@@ -2052,3 +2053,37 @@ body.modulo-pelvico .form-progress-pill.active { outline-color: var(--accent-rin
 @media (max-width: 768px) {
     .section > .aviso-kinetiq { margin-left: 16px; margin-right: 16px; }
 }
+
+/* ---------- Historial de valoraciones (buscador de pacientes) ---------- */
+.val-btn {
+    display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;
+    padding: 7px 14px; margin-left: 6px;
+    background: #0A94B0; color: #fff; white-space: nowrap;
+    border: none; border-radius: 8px; cursor: pointer;
+    font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1.2;
+}
+.val-btn small { font-size: 11px; font-weight: 600; opacity: 0.85; }
+.val-btn.pelvic { background: #8E24AA; }
+.val-btn:hover { filter: brightness(1.08); }
+.val-toggle {
+    margin-left: 4px; padding: 6px 10px;
+    background: transparent; color: #33434A;
+    border: 1.5px solid #E3E9EC; border-radius: 8px; cursor: pointer;
+    font-family: inherit; font-size: 12px; font-weight: 700; white-space: nowrap;
+}
+.val-toggle:hover, .val-toggle[aria-expanded="true"] { border-color: var(--primary-color); color: var(--primary-color); }
+.val-anteriores {
+    margin-top: 10px; padding-top: 8px; border-top: 1px dashed #E3E9EC;
+    display: flex; flex-direction: column; gap: 6px;
+}
+.val-anteriores[hidden] { display: none; }
+.val-item {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 8px 12px; background: #fff; text-align: left;
+    border: 1px solid #E3E9EC; border-radius: 8px; cursor: pointer;
+    font-family: inherit; font-size: 13px; font-weight: 600; color: #33434A;
+}
+.val-item small { color: #8A989F; font-weight: 600; }
+.val-item em { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 700; color: var(--primary-color); }
+.val-item:hover { border-color: var(--primary-color); }
+.search-result-actions { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }

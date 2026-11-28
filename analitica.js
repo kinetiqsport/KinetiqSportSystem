@@ -120,6 +120,18 @@
         return meses.slice(-36);
     }
 
+    // Datos del paciente (cómo nos conoció, edad, sexo, referido): con historial un paciente puede
+    // tener varias valoraciones, así que para esos gráficos se toma solo su valoración más reciente.
+    function unaPorPaciente(reportes) {
+        const porClave = new Map();
+        reportes.forEach(r => {
+            const clave = `${String(r.cedula || r.id).trim().toLowerCase()}|${tipo(r)}`;
+            const actual = porClave.get(clave);
+            if (!actual || Kinetiq.ordenarValoraciones([actual, r])[0] === r) porClave.set(clave, r);
+        });
+        return [...porClave.values()];
+    }
+
     // ---------- Render ----------
     function setText(id, txt) { const el = document.getElementById(id); if (el) el.textContent = txt; }
 
@@ -144,7 +156,7 @@
         setText('anKpiDolor', evas.length ? (evas.reduce((a, b) => a + b, 0) / evas.length).toFixed(1) : '–');
         setText('anKpiDolorSub', evas.length ? `EVA promedio · ${evas.length} valoraciones` : 'Sin registros de EVA');
 
-        const edades = filtrado.map(r => parseInt(json(r).edad, 10)).filter(v => v > 0 && v < 120);
+        const edades = unaPorPaciente(filtrado).map(r => parseInt(json(r).edad, 10)).filter(v => v > 0 && v < 120);
         setText('anKpiEdad', edades.length ? Math.round(edades.reduce((a, b) => a + b, 0) / edades.length) : '–');
         setText('anKpiEdadSub', edades.length ? 'Edad promedio (años)' : 'Sin registros de edad');
     }
@@ -387,10 +399,11 @@
             await cargarChartJs();
             estado.textContent = '';
             renderTendencia(todos, filtrado, rango, modulo);
-            renderFuentes(filtrado);
-            renderReferidos(filtrado, (viewer && viewer.referidosMap) || {});
+            const pacientes = unaPorPaciente(filtrado);
+            renderFuentes(pacientes);
+            renderReferidos(pacientes, (viewer && viewer.referidosMap) || {});
             renderProfesionales(filtrado, rango);
-            renderPiramide(filtrado);
+            renderPiramide(pacientes);
             if (viewer && viewer.renderClinicalStats) viewer.renderClinicalStats(filtrado, modulo);
         } catch (e) {
             estado.textContent = 'No se pudieron cargar los gráficos. Revisa tu conexión a internet.';

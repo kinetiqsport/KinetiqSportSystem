@@ -263,6 +263,9 @@ class ReportePisoPelvico {
     loadDataFromObject(data) {
         // Evita avisar "paciente existente" sobre el mismo reporte que se está editando
         if (data && data.cc) document.body.dataset.cedulaCargada = String(data.cc).trim();
+        if (data && Object.prototype.hasOwnProperty.call(data, '__reporteId')) {
+            Kinetiq.marcarEdicion(this, data.__reporteId, data.__fechaValoracion);
+        }
         Object.keys(data).forEach(key => {
             if (key === 'checkboxGroups' || key === 'radioGroups') return;
 
@@ -685,7 +688,7 @@ class ReportePisoPelvico {
         try {
             const { data: crudos, error } = await window.supabaseClient.supabase
                 .from('reportes')
-                .select('cedula, nombre, apellido, tipo_reporte, reporte_json, fecha_modificacion')
+                .select('id, cedula, nombre, apellido, tipo_reporte, reporte_json, fecha_creacion, fecha_modificacion')
                 .or(`nombre.ilike.%${patron}%,apellido.ilike.%${patron}%,cedula.ilike.%${principal}%`)
                 .order('fecha_modificacion', { ascending: false })
                 .limit(100);
@@ -722,10 +725,10 @@ class ReportePisoPelvico {
 
         results.innerHTML = `<p style="color: #7f8c8d; margin-bottom: 10px; font-size: 13px;">${grouped.size} paciente(s) encontrado(s)</p>`;
 
-        grouped.forEach((records, key) => {
+        grouped.forEach((registros, key) => {
+            const records = Kinetiq.ordenarValoraciones(registros);
             const first = records[0];
             const datos = first.reporte_json || {};
-            const tipos = [...new Set(records.map(r => r.tipo_reporte || 'pisada'))];
 
             const card = document.createElement('div');
             card.style.cssText = 'padding: 14px; border: 1px solid #e0e4e8; border-radius: 8px; margin-bottom: 8px; background: #f8fafc; cursor: pointer; transition: box-shadow 0.2s, border-color 0.2s;';
@@ -746,8 +749,8 @@ class ReportePisoPelvico {
             });
 
             card.innerHTML = `
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                    <div style="flex: 1 1 200px; min-width: 0;">
                         <strong style="font-size: 15px; color: #0A94B0;">${Kinetiq.escapeHtml(datos.nombre || first.nombre || 'Sin nombre')} ${Kinetiq.escapeHtml(datos.apellido || first.apellido || '')}</strong>
                         <div style="font-size: 12px; color: #95a5a6; margin-top: 2px;">CC: ${Kinetiq.escapeHtml(first.cedula || '-')} — Click para cargar datos en este formulario</div>
                     </div>
@@ -756,19 +759,9 @@ class ReportePisoPelvico {
             `;
 
             const actions = card.querySelector('.search-result-actions');
-            tipos.forEach(tipo => {
-                const report = records.find(r => (r.tipo_reporte || 'pisada') === tipo);
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.textContent = tipo === 'piso_pelvico' ? '\u{1FA80} Ver Pélvico' : '\u{1F463} Ver Pisada';
-                btn.style.cssText = `padding:8px 16px;background:${tipo === 'piso_pelvico' ? '#087D94' : '#0A94B0'};color:white;border:none;border-radius:6px;cursor:pointer;font-size:13px;margin-left:6px;`;
-                btn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    sessionStorage.setItem('reportToLoad', JSON.stringify(report.reporte_json || {}));
-                    window.location.href = tipo === 'piso_pelvico' ? 'reporte-piso-pelvico.html' : 'index.html';
-                });
-                actions.appendChild(btn);
-            });
+            const { acciones, lista } = Kinetiq.botonesValoraciones(records);
+            actions.appendChild(acciones);
+            if (lista) card.appendChild(lista);
             results.appendChild(card);
         });
     }
@@ -1048,7 +1041,9 @@ class ReportePisoPelvico {
             const ref = JSON.parse(String(refStr).trim());
             if (!ref?.cc || !window.supabaseClient?.supabase) return null;
             const reporte = await window.supabaseClient.getReporteByCedulaTipo(ref.cc, ref.tipo || 'piso_pelvico');
-            return reporte?.reporte_json || null;
+            return reporte?.reporte_json
+                ? { ...reporte.reporte_json, __reporteId: reporte.id, __fechaValoracion: Kinetiq.fechaValoracion(reporte) }
+                : null;
         } catch (e) {
             console.warn('No se pudo cargar el reporte referenciado desde la base de datos:', e);
             return null;
@@ -1448,15 +1443,20 @@ class ReportePisoPelvico {
             dataToSave.tipo_archivo_adjunto = null;
         }
 
-        const existente = await window.supabaseClient.getReporteByCedulaTipo(cedula, 'piso_pelvico');
-
-        if (existente) {
-            await window.supabaseClient.updateReporte(cedula, dataToSave, 'piso_pelvico');
+        // Con historial: si se abrió una valoración se actualiza esa; si no, se crea una nueva
+        // (aunque el paciente ya exista) y las anteriores se conservan.
+        if (this.reporteId) {
+            await window.supabaseClient.updateReporteById(this.reporteId, dataToSave);
         } else {
             dataToSave.fecha_creacion = new Date().toISOString();
             dataToSave.creado_por = userEmail;
             dataToSave.reporte_json.creado_por = userEmail;
-            await window.supabaseClient.saveReporte(dataToSave);
+            const guardado = await window.supabaseClient.saveReporte(dataToSave);
+            // Si se vuelve a guardar desde esta misma pantalla, actualizar la recién creada
+            if (guardado?.id) {
+                this.reporteId = guardado.id;
+                this.fechaValoracionBase = dataToSave.fecha_creacion;
+            }
         }
         this.adjuntosEliminadosFlag = false;
     }

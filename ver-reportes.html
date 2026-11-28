@@ -9,9 +9,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="env-config.js"></script>
-    <script src="supabase-config.js?v=20261022_v1"></script>
-    <script src="kinetiq-common.js?v=20261023_v12"></script>
-    <script src="analitica.js?v=20261027_v1"></script>
+    <script src="supabase-config.js?v=20261128_v2"></script>
+    <script src="kinetiq-common.js?v=20261128_v14"></script>
+    <script src="analitica.js?v=20261128_v2"></script>
     <script src="exportar-xlsx.js?v=20261027_v4"></script>
     <script src="auth-guard.js?v=20261023_v5"></script>
     <style>
@@ -446,6 +446,60 @@
             cursor: default;
         }
         button.pc-tab { cursor: pointer; }
+        .pc-tab .pc-count {
+            display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px;
+            border-radius: 999px; background: rgba(15, 26, 31, 0.08); font-size: 11px; text-align: center;
+        }
+        /* Historial: elegir entre la valoración actual y las anteriores */
+        .pc-historial {
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+            margin: 0 18px; padding: 10px 12px;
+            background: #F6F9FA; border: 1px solid var(--line); border-radius: 10px;
+            font-size: 13px; font-weight: 600; color: var(--ink-soft);
+        }
+        .pc-historial select {
+            flex: 1 1 180px; min-height: 34px; padding: 4px 8px;
+            border: 1.5px solid var(--line); border-radius: 8px; background: #fff;
+            font-family: inherit; font-size: 13px; font-weight: 700; color: var(--ink);
+        }
+        .evo-btn {
+            display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px;
+            border: 1.5px solid var(--brand); border-radius: 8px; background: #fff; color: var(--brand-strong);
+            font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+        }
+        .evo-btn:hover { background: #E6F6FA; }
+        .patient-card.pelvic .evo-btn { border-color: var(--pelvic); color: var(--pelvic-strong); }
+        .patient-card.pelvic .evo-btn:hover { background: #F5E9F8; }
+        .pc-anterior-nota { color: #B26A00; font-size: 12px; font-weight: 700; }
+
+        /* Ventana de evolución del paciente */
+        .evo-overlay {
+            position: fixed; inset: 0; z-index: 1000; background: rgba(11, 20, 23, 0.55);
+            display: flex; align-items: center; justify-content: center; padding: 16px;
+        }
+        .evo-modal {
+            width: min(860px, 100%); max-height: calc(100vh - 32px); overflow: auto;
+            background: #fff; border-radius: 16px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+        }
+        .evo-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+        .evo-head h2 { font-size: 19px; font-weight: 800; }
+        .evo-head p { margin-top: 4px; font-size: 13px; color: var(--ink-soft); }
+        .evo-cerrar { border: none; background: #EEF1F3; border-radius: 8px; width: 34px; height: 34px; font-size: 16px; cursor: pointer; }
+        .evo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 16px; }
+        .evo-chart { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+        .evo-chart h3 { font-size: 13px; font-weight: 800; color: var(--ink-soft); display: flex; justify-content: space-between; gap: 8px; }
+        .evo-chart h3 b { color: var(--ink); }
+        .evo-chart .evo-canvas { position: relative; height: 170px; margin-top: 8px; }
+        .evo-vacio { margin-top: 16px; padding: 14px; border-radius: 10px; background: #F6F9FA; font-size: 14px; color: var(--ink-soft); }
+        .evo-tabla { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: 13px; }
+        .evo-tabla th, .evo-tabla td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+        .evo-tabla th { font-size: 12px; color: var(--ink-soft); font-weight: 700; }
+        .evo-tabla td.num { font-variant-numeric: tabular-nums; }
+        @media (max-width: 600px) {
+            .pc-historial { margin: 0 14px; }
+            .evo-modal { padding: 16px; }
+            .evo-tabla { font-size: 12px; }
+        }
         .pc-tab.deportiva.active { background: #E6F6FA; border-color: #A9DCE7; color: var(--brand-strong); }
         .pc-tab.pelvic.active { background: #F5E9F8; border-color: #D9B8E2; color: var(--pelvic-strong); }
         .pc-body {
@@ -1552,10 +1606,20 @@
                 return partes || '<div class="pc-note">Sin resumen clínico registrado.</div>';
             }
 
+            // Todas las valoraciones del paciente (no solo las que pasan los filtros), para el historial
+            historialCompleto(records) {
+                const cc = String(records[0]?.cedula || this.getJson(records[0]).cc || '').trim().toLowerCase();
+                if (!cc) return records;
+                const modulo = this.filtros.modulo;
+                const todas = this.allReportes.filter(r =>
+                    String(r.cedula || this.getJson(r).cc || '').trim().toLowerCase() === cc &&
+                    (modulo === 'todos' || this.getTipoReporte(r) === modulo));
+                return todas.length ? todas : records;
+            }
+
             createPatientCard(records) {
                 const esc = Kinetiq.escapeHtml;
-                const list = records;
-                let activo = 0;
+                const list = Kinetiq.ordenarValoraciones(this.historialCompleto(records));
 
                 let nombre = '', apellido = '', cedula = '';
                 list.forEach(r => {
@@ -1567,39 +1631,53 @@
                 const nombreCompleto = `${nombre} ${apellido}`.trim() || 'Paciente sin nombre';
                 const iniciales = nombreCompleto.split(/\s+/).slice(0, 2).map(p => p.charAt(0).toUpperCase()).join('');
 
+                // Valoraciones agrupadas por módulo, de la más reciente a la más antigua
+                const porTipo = new Map();
+                list.forEach(r => {
+                    const t = this.getTipoReporte(r);
+                    if (!porTipo.has(t)) porTipo.set(t, []);
+                    porTipo.get(t).push(r);
+                });
+                const tipos = [...porTipo.keys()];
+                let tipoActivo = tipos[0];
+                let idx = 0;
+
                 const card = document.createElement('article');
-                const hasBoth = list.some(r => this.getTipoReporte(r) === 'pisada') && list.some(r => this.getTipoReporte(r) === 'piso_pelvico');
-                const etiqueta = r => {
-                    let l = this.getTipoReporte(r) === 'piso_pelvico' ? 'Piso pélvico' : 'Fisio deportiva';
-                    if (list.length > 1 && !hasBoth) l += ` · ${this.formatFecha(r.fecha_modificacion || r.fecha_creacion)}`;
-                    return l;
-                };
+                const fechaDe = r => this.formatFecha(Kinetiq.fechaValoracion(r));
 
                 const pintar = () => {
-                    const r = list[activo];
-                    const pelvic = this.getTipoReporte(r) === 'piso_pelvico';
+                    const vals = porTipo.get(tipoActivo);
+                    const r = vals[idx];
+                    const pelvic = tipoActivo === 'piso_pelvico';
                     card.className = 'patient-card' + (pelvic ? ' pelvic' : '');
-                    const fecha = this.formatFecha(r.fecha_modificacion || r.fecha_creacion);
+                    const fecha = fechaDe(r);
                     const atendido = this.getAtendidoPor(r);
                     const modificado = r.modificado_por || this.getJson(r).modificado_por;
-                    // Edad y sexo de la valoración activa (cada informe guarda los suyos)
                     const datos = this.getJson(r);
                     const meta = [`CC ${esc(cedula || '-')}`];
                     if (datos.edad) meta.push(`${esc(datos.edad)} años`);
                     if (datos.sexo) meta.push(esc(datos.sexo));
 
-                    const tabs = list.map((x, i) => {
-                        const cls = `pc-tab ${this.getTipoReporte(x) === 'piso_pelvico' ? 'pelvic' : 'deportiva'}${i === activo ? ' active' : ''}`;
-                        return list.length > 1
-                            ? `<button type="button" class="${cls}" data-idx="${i}">${esc(etiqueta(x))}</button>`
-                            : `<span class="${cls}">${esc(etiqueta(x))}</span>`;
+                    const etiquetaTipo = t => (t === 'piso_pelvico' ? 'Piso pélvico' : 'Fisio deportiva');
+                    const tabs = tipos.map(t => {
+                        const n = porTipo.get(t).length;
+                        const cls = `pc-tab ${t === 'piso_pelvico' ? 'pelvic' : 'deportiva'}${t === tipoActivo ? ' active' : ''}`;
+                        const contenido = `${esc(etiquetaTipo(t))}${n > 1 ? `<span class="pc-count" title="${n} valoraciones">${n}</span>` : ''}`;
+                        return tipos.length > 1
+                            ? `<button type="button" class="${cls}" data-tipo="${t}">${contenido}</button>`
+                            : `<span class="${cls}">${contenido}</span>`;
                     }).join('');
 
-                    const botones = list.map((x, i) => {
-                        const p = this.getTipoReporte(x) === 'piso_pelvico';
-                        const texto = list.length === 1 ? 'Ver valoración' : (p ? 'Piso pélvico' : 'Fisio deportiva');
-                        return `<button type="button" class="open-btn ${p ? 'pelvic' : 'deportiva'}" data-open="${i}">${ICONO_ABRIR}${texto}</button>`;
-                    }).join('');
+                    const historial = vals.length > 1 ? `
+                        <div class="pc-historial">
+                            <span>Valoración</span>
+                            <select aria-label="Elegir valoración">
+                                ${vals.map((v, i) => `<option value="${i}"${i === idx ? ' selected' : ''}>${i === 0 ? 'Actual · ' : ''}${esc(fechaDe(v))}${this.getAtendidoPor(v) ? ' · ' + esc(this.getAtendidoPor(v)) : ''}</option>`).join('')}
+                            </select>
+                            <button type="button" class="evo-btn" data-evolucion title="Comparar todas las valoraciones">📈 Evolución</button>
+                        </div>` : '';
+
+                    const textoAbrir = vals.length === 1 ? 'Ver valoración' : (idx === 0 ? 'Abrir la actual' : `Abrir la del ${fecha}`);
 
                     card.innerHTML = `
                         <div class="pc-head">
@@ -1613,25 +1691,142 @@
                                 <div class="pc-tabs">${tabs}</div>
                             </div>
                         </div>
-                        <div class="pc-body">${this.buildBodyHtml(r)}</div>
+                        ${historial}
+                        <div class="pc-body">${idx > 0 ? '<div class="pc-anterior-nota">Viendo una valoración anterior</div>' : ''}${this.buildBodyHtml(r)}</div>
                         <div class="pc-foot">
                             <div class="pc-atendido" title="${modificado ? 'Última modificación: ' + esc(modificado) : ''}">
                                 ${atendido ? `Atendido por <b>${esc(atendido)}</b>` : 'Profesional no registrado'}
                             </div>
-                            <div class="pc-actions">${botones}</div>
+                            <div class="pc-actions">
+                                <button type="button" class="open-btn ${pelvic ? 'pelvic' : 'deportiva'}" data-open>${ICONO_ABRIR}${esc(textoAbrir)}</button>
+                            </div>
                         </div>
                     `;
                     card.querySelectorAll('button.pc-tab').forEach(t => t.addEventListener('click', () => {
-                        activo = parseInt(t.dataset.idx, 10);
+                        tipoActivo = t.dataset.tipo;
+                        idx = 0;
                         pintar();
                         this.activarVerMas(card);
                     }));
-                    card.querySelectorAll('.open-btn').forEach(b => b.addEventListener('click', () => {
-                        this.abrirReporte(list[parseInt(b.dataset.open, 10)], b);
-                    }));
+                    card.querySelector('.pc-historial select')?.addEventListener('change', e => {
+                        idx = parseInt(e.target.value, 10) || 0;
+                        pintar();
+                        this.activarVerMas(card);
+                    });
+                    card.querySelector('[data-evolucion]')?.addEventListener('click', () => {
+                        this.mostrarEvolucion(vals, nombreCompleto, tipoActivo);
+                    });
+                    card.querySelector('[data-open]').addEventListener('click', e => {
+                        this.abrirReporte(r, e.currentTarget);
+                    });
                 };
                 pintar();
                 return card;
+            }
+
+            // ---------- Evolución del paciente entre valoraciones ----------
+            numeroDe(v) {
+                if (v === undefined || v === null || v === '') return null;
+                const n = parseFloat(String(v).replace(',', '.').replace(/[^\d.\-]/g, ''));
+                return Number.isFinite(n) ? n : null;
+            }
+
+            metricasEvolucion(tipo) {
+                const comunes = [
+                    { id: 'eva', titulo: 'Dolor (EVA)', unidad: '/10', color: '#E64A19', min: 0, max: 10, valor: j => { const e = Kinetiq.evaDe(j); return e !== null && e >= 0 && e <= 10 ? e : null; } },
+                    { id: 'peso', titulo: 'Peso', unidad: ' kg', color: '#0A94B0', valor: j => { const n = this.numeroDe(j.peso); return n > 0 && n < 400 ? n : null; } },
+                    { id: 'imc', titulo: 'IMC', unidad: '', color: '#6250d6', valor: j => { const n = this.numeroDe(j.imc); return n > 5 && n < 80 ? n : null; } }
+                ];
+                if (tipo === 'piso_pelvico') {
+                    comunes.push({ id: 'micciones', titulo: 'Micciones al día', unidad: '', color: '#c2407a', min: 0, valor: j => { const n = this.numeroDe(j.miccionesDia); return n >= 0 && n < 60 ? n : null; } });
+                }
+                return comunes;
+            }
+
+            async cargarChartJs() {
+                if (window.Chart) return;
+                await new Promise((resolve, reject) => {
+                    const sc = document.createElement('script');
+                    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
+                    sc.integrity = 'sha384-bs/nf9FbdNouRbMiFcrcZfLXYPKiPaGVGplVbv7dLGECccEXDW+S3zjqSKR5ZEaD';
+                    sc.crossOrigin = 'anonymous';
+                    sc.onload = resolve;
+                    sc.onerror = () => reject(new Error('No se pudo cargar la librería de gráficos'));
+                    document.head.appendChild(sc);
+                });
+            }
+
+            async mostrarEvolucion(valoraciones, nombre, tipo) {
+                const esc = Kinetiq.escapeHtml;
+                // De la más antigua a la más reciente, para leer la evolución de izquierda a derecha
+                const vals = Kinetiq.ordenarValoraciones(valoraciones).reverse();
+                const fechas = vals.map(v => this.formatFecha(Kinetiq.fechaValoracion(v)));
+                const metricas = this.metricasEvolucion(tipo).map(m => ({ ...m, serie: vals.map(v => m.valor(this.getJson(v))) }));
+                const graficables = metricas.filter(m => m.serie.filter(x => x !== null).length >= 2);
+                const fmt = (m, x) => (x === null ? '–' : `${Number.isInteger(x) ? x : x.toFixed(1)}${m.unidad}`);
+
+                const overlay = document.createElement('div');
+                overlay.className = 'evo-overlay';
+                overlay.innerHTML = `
+                    <div class="evo-modal" role="dialog" aria-modal="true" aria-labelledby="evoTitulo">
+                        <div class="evo-head">
+                            <div>
+                                <h2 id="evoTitulo">Evolución de ${esc(nombre)}</h2>
+                                <p>${tipo === 'piso_pelvico' ? 'Piso pélvico' : 'Fisioterapia deportiva'} · ${vals.length} valoraciones (${esc(fechas[0])} – ${esc(fechas[fechas.length - 1])})</p>
+                            </div>
+                            <button type="button" class="evo-cerrar" aria-label="Cerrar">✕</button>
+                        </div>
+                        ${graficables.length ? `<div class="evo-grid">${graficables.map(m => {
+                            const conDato = m.serie.filter(x => x !== null);
+                            const cambio = conDato[conDato.length - 1] - conDato[0];
+                            const signo = cambio > 0 ? '+' : '';
+                            return `<div class="evo-chart"><h3>${esc(m.titulo)} <b>${conDato.length >= 2 ? `${signo}${Number.isInteger(cambio) ? cambio : cambio.toFixed(1)}${m.unidad}` : ''}</b></h3><div class="evo-canvas"><canvas data-metrica="${m.id}" aria-label="${esc(m.titulo)} por valoración"></canvas></div></div>`;
+                        }).join('')}</div>` : '<div class="evo-vacio">Todavía no hay al menos dos valoraciones con datos numéricos (dolor, peso, IMC) para graficar. Abajo está el resumen de cada una.</div>'}
+                        <table class="evo-tabla">
+                            <thead><tr><th>Valoración</th><th>Atendido por</th>${metricas.map(m => `<th>${esc(m.titulo)}</th>`).join('')}</tr></thead>
+                            <tbody>${vals.map((v, i) => `<tr><td>${esc(fechas[i])}${i === vals.length - 1 ? ' <b>(actual)</b>' : ''}</td><td>${esc(this.getAtendidoPor(v) || '–')}</td>${metricas.map(m => `<td class="num">${fmt(m, m.serie[i])}</td>`).join('')}</tr>`).join('')}</tbody>
+                        </table>
+                    </div>`;
+                const cerrar = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+                const onKey = e => { if (e.key === 'Escape') cerrar(); };
+                overlay.addEventListener('click', e => { if (e.target === overlay || e.target.closest('.evo-cerrar')) cerrar(); });
+                document.addEventListener('keydown', onKey);
+                document.body.appendChild(overlay);
+                overlay.querySelector('.evo-cerrar').focus();
+
+                if (!graficables.length) return;
+                try {
+                    await this.cargarChartJs();
+                } catch (e) {
+                    overlay.querySelector('.evo-grid').innerHTML = '<div class="evo-vacio">No se pudieron cargar las gráficas. Revisa tu conexión; la tabla de abajo tiene los mismos datos.</div>';
+                    return;
+                }
+                graficables.forEach(m => {
+                    const canvas = overlay.querySelector(`canvas[data-metrica="${m.id}"]`);
+                    if (!canvas) return;
+                    new Chart(canvas, {
+                        type: 'line',
+                        data: {
+                            labels: fechas,
+                            datasets: [{
+                                label: m.titulo, data: m.serie, spanGaps: true,
+                                borderColor: m.color, backgroundColor: m.color + '22', fill: true,
+                                tension: 0.25, borderWidth: 2.5, pointRadius: 4, pointHoverRadius: 6, pointBackgroundColor: m.color
+                            }]
+                        },
+                        options: {
+                            responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { backgroundColor: '#0F1A1F', padding: 10, cornerRadius: 8, callbacks: { label: ctx => ` ${fmt(m, ctx.parsed.y)}` } }
+                            },
+                            scales: {
+                                x: { grid: { display: false }, ticks: { color: '#5B6B73', font: { size: 11 } } },
+                                y: { min: m.min, max: m.max, grace: '10%', grid: { color: '#E9EEF1' }, ticks: { color: '#5B6B73', font: { size: 11 } }, border: { display: false } }
+                            }
+                        }
+                    });
+                });
             }
 
             // Recorta a 4 líneas los textos largos y agrega "Ver más / Ver menos"
@@ -1681,6 +1876,8 @@
                     const atendidoVal = reporteCompleto.atendido_por || json.atendidoPor || json.atendido_por || (tipo === 'piso_pelvico' ? Kinetiq.PROFESIONALES.piso_pelvico[0] : '');
                     sessionStorage.setItem('reportToLoad', JSON.stringify({
                         ...json,
+                        __reporteId: reporteCompleto.id,
+                        __fechaValoracion: Kinetiq.fechaValoracion(reporteCompleto),
                         nombre: reporteCompleto.nombre || json.nombre || '',
                         apellido: reporteCompleto.apellido || json.apellido || '',
                         cc: reporteCompleto.cedula || json.cc || '',

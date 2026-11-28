@@ -107,8 +107,11 @@ class SupabaseClient {
         }
     }
 
-    async updateReporte(cedula, data, tipo) {
+    // Actualiza UNA valoración por su id. (Antes se actualizaba por cédula y tipo, lo que con
+    // el historial reemplazaría todas las valoraciones del paciente.)
+    async updateReporteById(id, data) {
         try {
+            if (!id) throw new Error('Falta el id de la valoración a actualizar');
             const userEmail = await this.getCurrentUserEmail();
             if (userEmail) {
                 data.modificado_por = userEmail;
@@ -117,38 +120,28 @@ class SupabaseClient {
                 }
             }
 
-            let query = this.supabase
+            let { data: result, error } = await this.supabase
                 .from('reportes')
                 .update(data)
-                .eq('cedula', cedula);
-            
-            if (tipo) {
-                query = query.eq('tipo_reporte', tipo);
-            }
-            
-            const { data: result, error } = await query.select();
-            
+                .eq('id', id)
+                .select('id');
+
             // Si alguna columna física opcional no existe en la BD (PGRST204 o 42703), reintentar sin ellas
             if (error && (error.code === 'PGRST204' || error.code === '42703' || (error.message && error.message.includes('column')))) {
-                console.warn('Columnas opcionales no existen en tabla SQL, actualizando sólo columnas base');
                 const dataFallback = { ...data };
                 delete dataFallback.creado_por;
                 delete dataFallback.modificado_por;
                 delete dataFallback.atendido_por;
-                let retryQuery = this.supabase
+                ({ data: result, error } = await this.supabase
                     .from('reportes')
                     .update(dataFallback)
-                    .eq('cedula', cedula);
-                if (tipo) {
-                    retryQuery = retryQuery.eq('tipo_reporte', tipo);
-                }
-                const retry = await retryQuery.select();
-                if (retry.error) throw retry.error;
-                return retry.data?.[0] || null;
+                    .eq('id', id)
+                    .select('id'));
             }
 
             if (error) throw error;
-            return result?.[0] || null;
+            if (!result?.length) throw new Error('No se encontró la valoración a actualizar (puede haber sido eliminada).');
+            return result[0];
         } catch (error) {
             console.error('Error actualizando reporte:', error);
             throw error;
@@ -177,6 +170,10 @@ class SupabaseClient {
                 .select('*')
                 .eq('cedula', cedula)
                 .eq('tipo_reporte', tipo)
+                // Con historial puede haber varias: la más reciente
+                .order('fecha_creacion', { ascending: false })
+                .order('id', { ascending: false })
+                .limit(1)
                 .maybeSingle();
             
             if (error && error.code !== 'PGRST116') throw error;

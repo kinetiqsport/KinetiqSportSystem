@@ -1,0 +1,103 @@
+# Respaldo semanal de la base de datos de Supabase en una base de Neon.
+#
+# Copia las tablas del esquema public (reportes, allowed_users, referidos) con sus datos.
+# Si algo falla a mitad de la copia, Neon conserva el respaldo anterior (todo va en una transacción).
+# Nada de los datos se imprime ni se guarda en GitHub: el repositorio es público.
+#
+# Secretos necesarios (Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL  → cadena de conexión "Session pooler" de Supabase (con la contraseña de la BD)
+#   NEON_DATABASE_URL → cadena de conexión de Neon
+name: Respaldo semanal a Neon
+
+on:
+  schedule:
+    # Domingos 3:00 a. m. hora Colombia (08:00 UTC)
+    - cron: '0 8 * * 0'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: respaldo-neon
+  cancel-in-progress: false
+
+jobs:
+  respaldo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Verificar secretos
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$NEON_DATABASE_URL" ]; then
+            echo "::error::Faltan los secretos SUPABASE_DB_URL o NEON_DATABASE_URL"
+            exit 1
+          fi
+
+      - name: Instalar cliente de PostgreSQL 17
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Copiar Supabase → Neon
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          PG=/usr/lib/postgresql/17/bin
+          umask 077
+          DUMP="$RUNNER_TEMP/respaldo.dump"
+
+          # 1. Exportar tablas y datos del esquema public
+          "$PG/pg_dump" --format=custom --schema=public --no-owner --no-privileges --file="$DUMP" "$SUPABASE_DB_URL"
+
+          # 2. Quitar lo que solo existe en Supabase (políticas RLS, funciones con auth.jwt(),
+          #    la relación con auth.users y el propio esquema public, que ya existe en Neon)
+          "$PG/pg_restore" --list "$DUMP" \
+            | grep -v -E ' POLICY | ROW SECURITY | FUNCTION | SCHEMA - public |FK CONSTRAINT public reportes reportes_user_id_fkey' \
+            > "$RUNNER_TEMP/lista.txt"
+
+          # 3. Reemplazar el respaldo en Neon en una sola transacción
+          "$PG/pg_restore" --clean --if-exists --no-owner --no-privileges --single-transaction \
+            --use-list="$RUNNER_TEMP/lista.txt" --dbname="$NEON_DATABASE_URL" "$DUMP"
+
+          # 4. Registrar el respaldo (solo conteos, sin datos de pacientes)
+          "$PG/psql" "$NEON_DATABASE_URL" -v ON_ERROR_STOP=1 -q <<'SQL'
+          create schema if not exists respaldo;
+          create table if not exists respaldo.historial (
+            fecha timestamptz not null default now(),
+            reportes int, allowed_users int, referidos int
+          );
+          insert into respaldo.historial (reportes, allowed_users, referidos)
+          select (select count(*) from public.reportes),
+                 (select count(*) from public.allowed_users),
+                 (select count(*) from public.referidos);
+          SQL
+
+          rm -f "$DUMP"
+
+      - name: Comparar conteos
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          PG=/usr/lib/postgresql/17/bin
+          Q="select (select count(*) from public.reportes)||' reportes, '||(select count(*) from public.allowed_users)||' usuarios, '||(select count(*) from public.referidos)||' referidos'"
+          ORIGEN=$("$PG/psql" "$SUPABASE_DB_URL" -tA -c "$Q")
+          COPIA=$("$PG/psql" "$NEON_DATABASE_URL" -tA -c "$Q")
+          echo "Supabase: $ORIGEN"
+          echo "Neon:     $COPIA"
+          if [ "$ORIGEN" != "$COPIA" ]; then
+            echo "::error::La copia en Neon no coincide con Supabase"
+            exit 1
+          fi
+          echo "Respaldo completo ✅"
