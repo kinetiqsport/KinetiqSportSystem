@@ -221,6 +221,7 @@ class ReportePisoPelvico {
             try {
                 this.adjuntos = JSON.parse(adjuntosToLoad);
                 this.mostrarAdjuntosCargados();
+                this.prepararAdjuntos();
             } catch (err) {
                 console.error('Error parseando adjuntos:', err);
             }
@@ -258,6 +259,23 @@ class ReportePisoPelvico {
                 sessionStorage.removeItem('reportToLoad'); // Limpiar basura
             }
         }
+    }
+
+    // Adjuntos guardados en el Storage: se descargan para poder verlos y unirlos al PDF
+    prepararAdjuntos() {
+        const faltan = (this.adjuntos || []).some(a => !a.data && a.path);
+        if (!faltan) { this._adjuntosListos = Promise.resolve(); return this._adjuntosListos; }
+        this._adjuntosListos = (async () => {
+            for (let i = 0; i < 40 && !window.supabaseClient?.supabase; i++) await new Promise(r => setTimeout(r, 150));
+            try {
+                this.adjuntos = await window.supabaseClient.descargarAdjuntos(this.adjuntos);
+                this.mostrarAdjuntosCargados();
+            } catch (e) {
+                console.error('Error descargando adjuntos:', e);
+                this.showAlert('No se pudieron descargar los adjuntos. Revisa tu conexión y vuelve a abrir la valoración.', 'warning');
+            }
+        })();
+        return this._adjuntosListos;
     }
 
     loadDataFromObject(data) {
@@ -1436,7 +1454,8 @@ class ReportePisoPelvico {
         };
 
         if (this.adjuntos && this.adjuntos.length > 0) {
-            dataToSave.archivo_adjunto = JSON.stringify(this.adjuntos);
+            // Los archivos van al Storage; en la tabla solo queda nombre, tipo y ruta
+            dataToSave.archivo_adjunto = JSON.stringify(await window.supabaseClient.subirAdjuntos(this.adjuntos));
             dataToSave.tipo_archivo_adjunto = this.adjuntos.length > 1 ? 'multiple' : this.adjuntos[0].tipo;
         } else if (this.adjuntosEliminadosFlag) {
             dataToSave.archivo_adjunto = null;
@@ -1952,6 +1971,7 @@ class ReportePisoPelvico {
             }
 
             // Adjuntar imágenes
+            await (this._adjuntosListos || Promise.resolve());
             if (this.adjuntos && this.adjuntos.length > 0) {
                 const imagenes = this.adjuntos.filter(a => a.tipo.startsWith('image/'));
                 for (const imagen of imagenes) {

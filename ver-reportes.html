@@ -9,8 +9,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="env-config.js"></script>
-    <script src="supabase-config.js?v=20261128_v2"></script>
-    <script src="kinetiq-common.js?v=20261128_v14"></script>
+    <script src="supabase-config.js?v=20261128_v3"></script>
+    <script src="kinetiq-common.js?v=20261128_v15"></script>
     <script src="analitica.js?v=20261128_v2"></script>
     <script src="exportar-xlsx.js?v=20261027_v4"></script>
     <script src="auth-guard.js?v=20261023_v5"></script>
@@ -1884,8 +1884,16 @@
                         atendidoPor: atendidoVal,
                         atendido_por: atendidoVal
                     }));
+                    // Con el Storage solo viajan nombre y ruta; el formulario descarga los archivos.
+                    // (Los viejos traen el archivo dentro y pueden no caber en la pestaña: se avisa.)
                     const adjuntos = this.parseAdjuntos(reporteCompleto.archivo_adjunto, reporteCompleto.tipo_archivo_adjunto);
-                    if (adjuntos.length > 0) sessionStorage.setItem('adjuntosToLoad', JSON.stringify(adjuntos));
+                    if (adjuntos.length > 0) {
+                        try {
+                            sessionStorage.setItem('adjuntosToLoad', JSON.stringify(adjuntos));
+                        } catch (quota) {
+                            this.mostrarAviso('Los adjuntos de esta valoración son muy pesados para abrirlos aquí; se abre sin ellos (siguen guardados).');
+                        }
+                    }
                     setTimeout(() => { window.location.href = targetPage; }, 100);
                 } catch (error) {
                     console.error('Error cargando reporte completo:', error);

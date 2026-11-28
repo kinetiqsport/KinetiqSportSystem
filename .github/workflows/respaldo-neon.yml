@@ -7,6 +7,8 @@
 # Secretos necesarios (Settings → Secrets and variables → Actions):
 #   SUPABASE_DB_URL  → cadena de conexión "Session pooler" de Supabase (con la contraseña de la BD)
 #   NEON_DATABASE_URL → cadena de conexión de Neon
+#   SUPABASE_SERVICE_ROLE_KEY → (para copiar los archivos adjuntos del Storage) Supabase →
+#                       Project Settings → API Keys → "service_role" / secret key
 name: Respaldo semanal a Neon
 
 on:
@@ -83,6 +85,49 @@ jobs:
           SQL
 
           rm -f "$DUMP"
+
+      - name: Copiar archivos adjuntos (Storage → Neon)
+        # Los adjuntos están en Supabase Storage, no en las tablas. Se copian a respaldo.adjuntos
+        # en Neon (solo los que falten). Necesita el secreto SUPABASE_SERVICE_ROLE_KEY.
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          SUPABASE_URL: https://adisallqgbylyffrvhzs.supabase.co
+          SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SERVICE_KEY:-}" ]; then
+            echo "::warning::Falta SUPABASE_SERVICE_ROLE_KEY: no se respaldaron los archivos adjuntos"
+            exit 0
+          fi
+          PG=/usr/lib/postgresql/17/bin
+          umask 077
+          "$PG/psql" "$NEON_DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "
+            create schema if not exists respaldo;
+            create table if not exists respaldo.adjuntos (
+              path text primary key, tipo text, tamano int, contenido bytea not null, copiado_en timestamptz default now()
+            );"
+          "$PG/psql" "$SUPABASE_DB_URL" -tA -c "select name from storage.objects where bucket_id = 'adjuntos' order by name" > "$RUNNER_TEMP/en_supabase.txt"
+          "$PG/psql" "$NEON_DATABASE_URL" -tA -c "select path from respaldo.adjuntos order by path" > "$RUNNER_TEMP/en_neon.txt"
+          comm -23 <(sort "$RUNNER_TEMP/en_supabase.txt") <(sort "$RUNNER_TEMP/en_neon.txt") > "$RUNNER_TEMP/faltan.txt"
+          TOTAL=$(wc -l < "$RUNNER_TEMP/faltan.txt")
+          echo "Archivos nuevos por copiar: $TOTAL"
+          N=0
+          while IFS= read -r RUTA; do
+            [ -z "$RUTA" ] && continue
+            ARCH="$RUNNER_TEMP/adjunto.bin"
+            curl -sf -o "$ARCH" -H "Authorization: Bearer $SERVICE_KEY" -H "apikey: $SERVICE_KEY" \
+              "$SUPABASE_URL/storage/v1/object/adjuntos/$RUTA"
+            {
+              printf "insert into respaldo.adjuntos (path, tamano, contenido) values ('%s', %s, decode('" "${RUTA//\'/\'\'}" "$(stat -c %s "$ARCH")"
+              base64 -w0 "$ARCH"
+              printf "', 'base64')) on conflict (path) do nothing;\n"
+            } | "$PG/psql" "$NEON_DATABASE_URL" -v ON_ERROR_STOP=1 -q
+            rm -f "$ARCH"
+            N=$((N + 1))
+          done < "$RUNNER_TEMP/faltan.txt"
+          echo "Archivos copiados: $N"
+          rm -f "$RUNNER_TEMP"/en_*.txt "$RUNNER_TEMP/faltan.txt"
 
       - name: Comparar conteos
         env:

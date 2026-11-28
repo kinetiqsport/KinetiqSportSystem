@@ -16,7 +16,7 @@
     const ICONO_PROFESIONAL = { Jorge: '👨‍⚕️', Santiago: '👨‍⚕️', Mariana: '👩‍⚕️', Nataly: '👩‍⚕️' };
 
     // Límites de archivos
-    const MAX_ADJUNTO_MB = 10; // Cada adjunto se guarda en la base de datos
+    const MAX_ADJUNTO_MB = 10; // Cada adjunto se guarda en Supabase Storage (bucket "adjuntos", límite 10 MB)
     const MAX_CARGA_MB = 15;   // Reporte PDF/JSON cargado (puede incluir adjuntos unidos)
 
     function todosLosProfesionales() {

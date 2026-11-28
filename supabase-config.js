@@ -148,6 +148,65 @@ class SupabaseClient {
         }
     }
 
+    // ---------- Adjuntos en Supabase Storage (bucket privado "adjuntos") ----------
+    // En la tabla solo se guarda [{ nombre, tipo, path, tamano }]. El archivo va al Storage,
+    // que tiene su propio cupo (1 GB gratis) aparte de los 500 MB de la base de datos.
+    // Los reportes viejos traen el archivo dentro ("data"); se siguen leyendo igual.
+
+    dataUrlABlob(dataUrl) {
+        const [cabecera, base64] = String(dataUrl).split(',');
+        const tipo = (cabecera.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream';
+        const bin = atob(base64 || '');
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new Blob([bytes], { type: tipo });
+    }
+
+    blobADataUrl(blob) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('No se pudo leer el adjunto descargado'));
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    rutaNuevaAdjunto(nombre) {
+        const ext = (String(nombre || '').match(/\.([a-z0-9]{1,5})$/i) || [])[1] || 'bin';
+        const id = (crypto.randomUUID && crypto.randomUUID()) || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        return `${new Date().getFullYear()}/${id}.${ext.toLowerCase()}`;
+    }
+
+    // Sube los adjuntos que aún no están en el Storage. Devuelve lo que se guarda en la tabla
+    // y deja anotada la ruta en cada adjunto para no volver a subirlo.
+    async subirAdjuntos(adjuntos) {
+        const metas = [];
+        for (const a of adjuntos || []) {
+            if (!a.path) {
+                if (!a.data) continue;
+                const blob = this.dataUrlABlob(a.data);
+                const path = this.rutaNuevaAdjunto(a.nombre);
+                const { error } = await this.supabase.storage.from('adjuntos')
+                    .upload(path, blob, { contentType: a.tipo || blob.type, upsert: false });
+                if (error) throw new Error(`No se pudo subir el adjunto ${a.nombre}: ${error.message}`);
+                a.path = path;
+                a.tamano = blob.size;
+            }
+            metas.push({ nombre: a.nombre, tipo: a.tipo, path: a.path, tamano: a.tamano || null });
+        }
+        return metas;
+    }
+
+    // Descarga del Storage los adjuntos que solo traen la ruta (para verlos o unirlos al PDF)
+    async descargarAdjuntos(adjuntos) {
+        return Promise.all((adjuntos || []).map(async a => {
+            if (a.data || !a.path) return a;
+            const { data, error } = await this.supabase.storage.from('adjuntos').download(a.path);
+            if (error || !data) throw new Error(`No se pudo descargar el adjunto ${a.nombre}`);
+            return { ...a, data: await this.blobADataUrl(data) };
+        }));
+    }
+
     async getReporteByCedula(cedula) {
         try {
             const { data, error } = await this.supabase
