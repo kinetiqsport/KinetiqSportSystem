@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Accesos - KinetiqSports</title>
+    <link rel="icon" type="image/png" href="favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --brand: #0A94B0;
+            --brand-strong: #087D94;
+            --ink: #0F1A1F;
+            --ink-soft: #5B6B73;
+            --ink-muted: #8A989F;
+            --bg: #F3F6F8;
+            --surface: #FFFFFF;
+            --line: #E3E9EC;
+            --dark: #0B1417;
+            --danger: #C62828;
+            --ok: #2E7D32;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--ink);
+            min-height: 100vh;
+        }
+        .topbar { background: var(--dark); color: #fff; }
+        .topbar-inner {
+            max-width: 880px; margin: 0 auto; padding: 14px 24px;
+            display: flex; align-items: center; justify-content: space-between; gap: 16px;
+        }
+        .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; }
+        .brand img { width: 40px; height: 40px; object-fit: contain; background: #fff; border-radius: 10px; padding: 3px; }
+        .brand small { display: block; font-weight: 500; font-size: 12px; color: rgba(255,255,255,0.6); }
+        .top-actions { display: flex; gap: 10px; }
+        .top-btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            background: rgba(255,255,255,0.08); color: #fff;
+            border: 1px solid rgba(255,255,255,0.18);
+            padding: 8px 14px; border-radius: 10px; cursor: pointer;
+            font-family: inherit; font-size: 13px; font-weight: 600; text-decoration: none;
+        }
+        .top-btn:hover { background: rgba(255,255,255,0.16); }
+
+        .wrap { max-width: 880px; margin: 0 auto; padding: 28px 24px 48px; }
+        h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.4px; }
+        .lead { margin-top: 6px; color: var(--ink-soft); font-size: 14.5px; line-height: 1.55; }
+
+        .card {
+            margin-top: 22px; background: var(--surface); border: 1px solid var(--line);
+            border-radius: 16px; padding: 20px;
+        }
+        .card h2 { font-size: 16px; font-weight: 800; margin-bottom: 12px; }
+
+        .add-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .add-form input[type="email"] {
+            flex: 1 1 260px; min-height: 44px; padding: 10px 14px;
+            border: 1.5px solid var(--line); border-radius: 10px;
+            font-family: inherit; font-size: 15px; color: var(--ink);
+        }
+        .add-form input[type="email"]:focus { outline: none; border-color: var(--brand); }
+        .btn {
+            min-height: 44px; padding: 10px 18px; border-radius: 10px; border: none;
+            background: var(--brand); color: #fff; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+        }
+        .btn:hover { background: var(--brand-strong); }
+        .btn:disabled { opacity: 0.6; cursor: wait; }
+
+        .msg { margin-top: 12px; font-size: 14px; font-weight: 600; display: none; }
+        .msg.show { display: block; }
+        .msg.ok { color: var(--ok); }
+        .msg.err { color: var(--danger); }
+
+        .list { list-style: none; }
+        .row {
+            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+            padding: 12px 0; border-top: 1px solid var(--line);
+        }
+        .row:first-child { border-top: none; }
+        .row-email { flex: 1 1 220px; font-weight: 600; font-size: 14.5px; word-break: break-all; }
+        .tag {
+            display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px;
+            font-size: 11.5px; font-weight: 700; vertical-align: middle;
+        }
+        .tag.admin { background: rgba(10,148,176,0.12); color: var(--brand-strong); }
+        .tag.me { background: #EEF1F3; color: var(--ink-soft); }
+        .row-actions { display: flex; gap: 8px; align-items: center; }
+        .link-btn {
+            background: none; border: 1.5px solid var(--line); border-radius: 8px;
+            padding: 6px 10px; font-family: inherit; font-size: 13px; font-weight: 600;
+            color: var(--ink-soft); cursor: pointer;
+        }
+        .link-btn:hover { border-color: var(--brand); color: var(--brand-strong); }
+        .link-btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+        .empty, .denied { color: var(--ink-soft); font-size: 14.5px; padding: 8px 0; }
+        .denied a { color: var(--brand-strong); font-weight: 700; }
+        .hint { margin-top: 10px; font-size: 13px; color: var(--ink-muted); line-height: 1.5; }
+
+        @media (max-width: 600px) {
+            .topbar-inner { padding: 12px 16px; }
+            .wrap { padding: 20px 16px 40px; }
+            .brand small { display: none; }
+            .top-btn span { display: none; }
+        }
+    </style>
+    <script src="env-config.js"></script>
+    <script src="supabase-config.js?v=20261022_v1"></script>
+    <script src="auth-guard.js?v=20261023_v5"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <img src="kinetiq_logo.png" alt="">
+                <div>Kinetiq Sports<small>Administración de accesos</small></div>
+            </div>
+            <div class="top-actions">
+                <a class="top-btn" href="bienvenida.html">← <span>Inicio</span></a>
+                <button class="top-btn" onclick="logout()">Cerrar sesión</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="wrap">
+        <h1>Personal autorizado</h1>
+        <p class="lead">Solo los correos de esta lista pueden ingresar a la plataforma con Google. Aquí puedes dar o quitar el acceso al personal.</p>
+
+        <div id="contenido">
+            <div class="card"><p class="empty">Cargando…</p></div>
+        </div>
+    </main>
+
+    <script>
+        const contenido = document.getElementById('contenido');
+        let miCorreo = '';
+
+        function esc(v) {
+            return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        async function esperarSupabase() {
+            for (let i = 0; i < 40 && !window.supabaseClient?.supabase; i++) {
+                await new Promise(r => setTimeout(r, 150));
+            }
+            return window.supabaseClient?.supabase || null;
+        }
+
+        function mostrarMensaje(texto, tipo) {
+            const el = document.getElementById('msg');
+            if (!el) return;
+            el.textContent = texto;
+            el.className = 'msg show ' + tipo;
+        }
+
+        function pintarFormulario() {
+            contenido.innerHTML = `
+                <div class="card">
+                    <h2>Agregar persona</h2>
+                    <form class="add-form" id="addForm" autocomplete="off">
+                        <input type="email" id="nuevoEmail" placeholder="correo@gmail.com" required aria-label="Correo de Google">
+                        <button class="btn" type="submit" id="addBtn">Agregar</button>
+                    </form>
+                    <p class="msg" id="msg" role="status"></p>
+                    <p class="hint">Debe ser el correo exacto de la cuenta de Google con la que la persona va a ingresar.</p>
+                </div>
+                <div class="card">
+                    <h2>Lista actual <span id="total" style="color:var(--ink-muted);font-weight:600"></span></h2>
+                    <ul class="list" id="lista"><li class="empty">Cargando…</li></ul>
+                </div>`;
+            document.getElementById('addForm').addEventListener('submit', agregar);
+        }
+
+        async function cargarLista() {
+            const sb = window.supabaseClient.supabase;
+            const { data, error } = await sb.from('allowed_users')
+                .select('email, is_admin, created_at')
+                .order('is_admin', { ascending: false })
+                .order('email');
+            const lista = document.getElementById('lista');
+            if (error) {
+                lista.innerHTML = '<li class="empty">No se pudo cargar la lista. Recarga la página.</li>';
+                return;
+            }
+            document.getElementById('total').textContent = `(${data.length})`;
+            if (!data.length) {
+                lista.innerHTML = '<li class="empty">No hay personas autorizadas.</li>';
+                return;
+            }
+            lista.innerHTML = data.map(u => {
+                const soyYo = u.email === miCorreo;
+                const protegido = soyYo || u.is_admin;
+                return `
+                <li class="row">
+                    <div class="row-email">${esc(u.email)}
+                        ${u.is_admin ? '<span class="tag admin">Administrador</span>' : ''}
+                        ${soyYo ? '<span class="tag me">Tú</span>' : ''}
+                    </div>
+                    ${protegido ? '' : `
+                    <div class="row-actions">
+                        <button class="link-btn danger" data-accion="quitar" data-email="${esc(u.email)}">Quitar acceso</button>
+                    </div>`}
+                </li>`;
+            }).join('');
+        }
+
+        async function agregar(e) {
+            e.preventDefault();
+            const input = document.getElementById('nuevoEmail');
+            const email = input.value.trim().toLowerCase();
+            if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+                mostrarMensaje('Escribe un correo válido.', 'err');
+                return;
+            }
+            const btn = document.getElementById('addBtn');
+            btn.disabled = true;
+            const { error } = await window.supabaseClient.supabase
+                .from('allowed_users')
+                .insert({ email });
+            btn.disabled = false;
+            if (error) {
+                mostrarMensaje(error.code === '23505' ? `${email} ya está en la lista.` : 'No se pudo agregar. Verifica que sigues siendo administrador.', 'err');
+                return;
+            }
+            input.value = '';
+            mostrarMensaje(`Listo: ${email} ya puede ingresar.`, 'ok');
+            cargarLista();
+        }
+
+        async function accionFila(e) {
+            const btn = e.target.closest('button[data-accion]');
+            if (!btn) return;
+            const email = btn.dataset.email;
+            const sb = window.supabaseClient.supabase;
+            if (!confirm(`¿Quitar el acceso de ${email}? Ya no podrá ingresar a la plataforma.`)) return;
+            const resp = await sb.from('allowed_users').delete().eq('email', email).select();
+            if (resp.error || !resp.data?.length) {
+                mostrarMensaje('No se pudo quitar el acceso. Recarga la página e intenta de nuevo.', 'err');
+            } else {
+                mostrarMensaje(`Se quitó el acceso de ${email}.`, 'ok');
+            }
+            cargarLista();
+        }
+
+        async function iniciar() {
+            const sb = await esperarSupabase();
+            if (!sb) {
+                contenido.innerHTML = '<div class="card"><p class="denied">No se pudo conectar con la base de datos.</p></div>';
+                return;
+            }
+            const { data: { session } } = await sb.auth.getSession();
+            miCorreo = (session?.user?.email || '').toLowerCase();
+
+            // La seguridad real está en la base de datos (RLS); esto solo decide qué mostrar.
+            const { data: esAdmin, error } = await sb.rpc('is_admin');
+            if (error || !esAdmin) {
+                contenido.innerHTML = '<div class="card"><p class="denied">Esta sección es solo para administradores. <a href="bienvenida.html">Volver al inicio</a></p></div>';
+                return;
+            }
+            pintarFormulario();
+            document.getElementById('lista').addEventListener('click', accionFila);
+            cargarLista();
+        }
+
+        if (sessionStorage.getItem('isLoggedIn')) iniciar();
+    </script>
+</body>
+</html>
