@@ -153,13 +153,17 @@ async function webhookAuth(request) {
   let evento;
   try {
     evento = await verificarWebhook(raw, request.headers);
-  } catch {
+  } catch (e) {
+    console.error('webhook: firma rechazada -', e.message);
     return new Response('Firma inválida', { status: 401 });
   }
   if (evento.event_type !== 'user.before_create') return new Response(null, { status: 200 });
-  const email = String(evento.event_data?.user?.email || '').trim().toLowerCase();
+  // El correo puede venir en event_data.user o en user (según la versión del contrato)
+  const email = String(evento.event_data?.user?.email || evento.user?.email || '').trim().toLowerCase();
   const rows = email ? await sql('select exists (select 1 from public.allowed_users where email = $1) as ok', [email]) : [];
-  if (rows[0]?.ok === true) return json({ allowed: true });
+  const permitido = rows[0]?.ok === true;
+  console.log(`webhook user.before_create: ${permitido ? 'permitido' : 'rechazado'} (correo ${email ? 'presente' : 'ausente'})`);
+  if (permitido) return json({ allowed: true });
   return json({ allowed: false, error_message: 'Este correo no está autorizado para ingresar a Kinetiq Sports.' });
 }
 

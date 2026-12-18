@@ -4,14 +4,13 @@ const fs = require('fs');
 //   NEON_URL            → URL del proyecto de Neon (sin usuario ni contraseña), p. ej.
 //                         https://ep-xxx.c-15.us-east-1.aws.neon.tech/neondb
 //   KINETIQ_FUNCION_URL → URL de la función "kinetiq" de Neon (adjuntos)
-//   GOOGLE_CLIENT_ID    → Client ID de Google para el botón de inicio de sesión
+//   GOOGLE_CLIENT_ID    → (opcional, ya no lo usa la página: el login de Google lo maneja Neon Auth)
 const neonUrl = process.env.NEON_URL || '';
 const funcionUrl = process.env.KINETIQ_FUNCION_URL || '';
 const googleClientId = process.env.GOOGLE_CLIENT_ID || '';
 
 if (!neonUrl) console.warn('⚠️  NEON_URL no está definida: se usa la del proyecto por defecto');
 if (!funcionUrl) console.warn('⚠️  KINETIQ_FUNCION_URL no está definida: se usa la del proyecto por defecto');
-if (!googleClientId) console.warn('⚠️  GOOGLE_CLIENT_ID no está definida: el botón de Google no funcionará');
 
 const content = `// Generado dinámicamente en build
 window.NEON_URL = ${JSON.stringify(neonUrl)};
