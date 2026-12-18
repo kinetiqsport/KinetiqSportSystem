@@ -4,53 +4,51 @@
  * Proprietary and confidential. Unauthorized copying or distribution is strictly prohibited.
  */
 
-// Importar librería oficial de Supabase
-let createClient = null;
-
-const SUPABASE_CONFIG = {
-    url: 'https://adisallqgbylyffrvhzs.supabase.co',
-    anonKey: window.SUPABASE_ANON_KEY || ''
+// Backend: Neon (base de datos por Data API, login con Neon Auth, adjuntos por la función "kinetiq").
+// La librería @neon/neon-js expone una API compatible con supabase-js (from(), auth.*), por eso el
+// resto del código no cambia. El objeto se sigue llamando window.supabaseClient para no tocar las páginas.
+// Los valores salen de env-config.js (variables de entorno de Vercel); los de aquí son los del proyecto actual.
+const NEON_CONFIG = {
+    url: window.NEON_URL || 'https://ep-icy-moon-bbpo4zqa.c-15.us-east-1.aws.neon.tech/neondb',
+    funcionUrl: (window.KINETIQ_FUNCION_URL || 'https://br-old-butterfly-bbuj8reo-kinetiq.compute.c-15.us-east-1.aws.neon.tech').replace(/\/$/, '')
 };
 
-// Cargar la librería del CDN de forma controlada
+// Copia local empaquetada de @neon/neon-js/supabase 0.10.2 (no depende de un CDN externo)
+const NEON_LIB = 'vendor/neon-js-supabase-0.10.2.min.js';
+
 function loadSupabaseLibrary() {
     return new Promise((resolve, reject) => {
-        // Verificar si ya está cargada
-        if (window.supabase?.createClient) {
+        if (window.NeonSupabase?.createClient) {
             resolve();
             return;
         }
-        
-        // Crear script tag
+        const existente = document.querySelector(`script[data-neon-lib]`);
+        if (existente) {
+            existente.addEventListener('load', () => resolve());
+            existente.addEventListener('error', () => reject(new Error('No se pudo cargar la librería de Neon')));
+            return;
+        }
         const script = document.createElement('script');
-        // Versión fija + SRI: el navegador rechaza el archivo si el CDN lo modifica
-        script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
-        script.integrity = 'sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o';
-        script.crossOrigin = 'anonymous';
-        script.onload = () => {
-            resolve();
-        };
-        script.onerror = () => {
-            reject(new Error('No se pudo cargar Supabase del CDN'));
-        };
+        script.src = NEON_LIB;
+        script.dataset.neonLib = '1';
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error('No se pudo cargar la librería de Neon'));
         document.head.appendChild(script);
     });
 }
 
 // La librería se carga desde el CDN, se debe esperar a que esté lista
-// El CDN carga a window.supabase.createClient
+// El archivo local expone window.NeonSupabase.createClient
 
 class SupabaseClient {
     constructor() {
         try {
-            // La librería del CDN expone createClient en window.supabase
-            if (!window.supabase || !window.supabase.createClient) {
-                throw new Error('Supabase.createClient no disponible en window.supabase');
+            if (!window.NeonSupabase?.createClient) {
+                throw new Error('La librería de Neon no está disponible');
             }
-            
-            this.supabase = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
+            this.supabase = window.NeonSupabase.createClient(NEON_CONFIG.url);
         } catch (error) {
-            console.error('Error inicializando Supabase:', error);
+            console.error('Error inicializando el cliente de base de datos:', error);
             this.supabase = null;
         }
     }
@@ -148,9 +146,9 @@ class SupabaseClient {
         }
     }
 
-    // ---------- Adjuntos en Supabase Storage (bucket privado "adjuntos") ----------
-    // En la tabla solo se guarda [{ nombre, tipo, path, tamano }]. El archivo va al Storage,
-    // que tiene su propio cupo (1 GB gratis) aparte de los 500 MB de la base de datos.
+    // ---------- Adjuntos en Neon Object Storage (bucket privado "adjuntos") ----------
+    // En la tabla solo se guarda [{ nombre, tipo, path, tamano }]. Los archivos se suben y se bajan
+    // con URLs firmadas que entrega la función "kinetiq" solo a personal autorizado.
     // Los reportes viejos traen el archivo dentro ("data"); se siguen leyendo igual.
 
     dataUrlABlob(dataUrl) {
@@ -171,13 +169,25 @@ class SupabaseClient {
         });
     }
 
-    rutaNuevaAdjunto(nombre) {
-        const ext = (String(nombre || '').match(/\.([a-z0-9]{1,5})$/i) || [])[1] || 'bin';
-        const id = (crypto.randomUUID && crypto.randomUUID()) || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        return `${new Date().getFullYear()}/${id}.${ext.toLowerCase()}`;
+    async tokenAcceso() {
+        const { data } = await this.supabase.auth.getSession();
+        const token = data?.session?.access_token;
+        if (!token) throw new Error('La sesión venció. Vuelve a iniciar sesión.');
+        return token;
     }
 
-    // Sube los adjuntos que aún no están en el Storage. Devuelve lo que se guarda en la tabla
+    async llamarFuncion(accion, body) {
+        const r = await fetch(`${NEON_CONFIG.funcionUrl}/adjuntos/${accion}`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', authorization: `Bearer ${await this.tokenAcceso()}` },
+            body: JSON.stringify(body)
+        });
+        const res = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(res.error || `Error ${r.status} en adjuntos`);
+        return res;
+    }
+
+    // Sube los adjuntos que aún no están guardados. Devuelve lo que se guarda en la tabla
     // y deja anotada la ruta en cada adjunto para no volver a subirlo.
     async subirAdjuntos(adjuntos) {
         const metas = [];
@@ -185,10 +195,10 @@ class SupabaseClient {
             if (!a.path) {
                 if (!a.data) continue;
                 const blob = this.dataUrlABlob(a.data);
-                const path = this.rutaNuevaAdjunto(a.nombre);
-                const { error } = await this.supabase.storage.from('adjuntos')
-                    .upload(path, blob, { contentType: a.tipo || blob.type, upsert: false });
-                if (error) throw new Error(`No se pudo subir el adjunto ${a.nombre}: ${error.message}`);
+                const tipo = a.tipo || blob.type;
+                const { path, url } = await this.llamarFuncion('subir', { nombre: a.nombre, tipo, tamano: blob.size });
+                const put = await fetch(url, { method: 'PUT', body: blob, headers: { 'content-type': tipo } });
+                if (!put.ok) throw new Error(`No se pudo subir el adjunto ${a.nombre} (${put.status})`);
                 a.path = path;
                 a.tamano = blob.size;
             }
@@ -197,13 +207,14 @@ class SupabaseClient {
         return metas;
     }
 
-    // Descarga del Storage los adjuntos que solo traen la ruta (para verlos o unirlos al PDF)
+    // Descarga los adjuntos que solo traen la ruta (para verlos o unirlos al PDF)
     async descargarAdjuntos(adjuntos) {
         return Promise.all((adjuntos || []).map(async a => {
             if (a.data || !a.path) return a;
-            const { data, error } = await this.supabase.storage.from('adjuntos').download(a.path);
-            if (error || !data) throw new Error(`No se pudo descargar el adjunto ${a.nombre}`);
-            return { ...a, data: await this.blobADataUrl(data) };
+            const { url } = await this.llamarFuncion('descargar', { path: a.path });
+            const r = await fetch(url);
+            if (!r.ok) throw new Error(`No se pudo descargar el adjunto ${a.nombre}`);
+            return { ...a, data: await this.blobADataUrl(await r.blob()) };
         }));
     }
 
@@ -398,12 +409,11 @@ class SupabaseClient {
 // Instancia global con delay para asegurar carga de librería
 async function initSupabaseClient() {
     try {
-        // Cargar la librería del CDN primero
+        // Cargar la librería local de Neon primero
         await loadSupabaseLibrary();
         
-        // Verificar que createClient esté disponible en window.supabase
-        if (!window.supabase?.createClient) {
-            console.error('❌ window.supabase.createClient no disponible después de cargar CDN');
+        if (!window.NeonSupabase?.createClient) {
+            console.error('❌ La librería de Neon no quedó disponible');
             setTimeout(initSupabaseClient, 500);
             return;
         }

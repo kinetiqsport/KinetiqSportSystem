@@ -194,6 +194,8 @@
             outline-offset: 2px;
         }
         .google-btn-wrap.cargando .google-btn { opacity: 0.6; }
+        button.google-btn { cursor: pointer; font-family: inherit; }
+        button.google-btn:disabled { cursor: wait; }
         .gis-overlay {
             position: absolute;
             inset: 0;
@@ -345,9 +347,9 @@
                     <div class="notice info-notice" id="infoNotice" role="status"></div>
                     <div class="error-message" id="errorMessage" role="alert"></div>
 
-                    <!-- Login con Google: botón oficial de Google (abre el selector de cuentas) -->
+                    <!-- Login con Google por Neon Auth (Google muestra el selector de cuentas una sola vez) -->
                     <div class="google-btn-wrap cargando" id="googleBtnWrap">
-                        <div class="google-btn" aria-hidden="true">
+                        <button type="button" class="google-btn" id="googleLoginBtn" disabled>
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
                                 <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
@@ -355,8 +357,7 @@
                                 <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
                             </svg>
                             Continuar con Google
-                        </div>
-                        <div class="gis-overlay" id="googleLoginBtn"></div>
+                        </button>
                     </div>
                     <p class="google-btn-placeholder" id="googleBtnPlaceholder">Cargando acceso con Google…</p>
                     <p class="account-hint">¿Te ingresa con otra cuenta? En la ventana de Google elige <strong>“Usar otra cuenta”</strong>.</p>
@@ -378,9 +379,8 @@
         </main>
     </div>
 
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="env-config.js?v=20261012"></script>
-    <script src="supabase-config.js?v=20261128_v3"></script>
+    <script src="supabase-config.js?v=20261218_neon1"></script>
     <script>
         const googleLoginBtn = document.getElementById('googleLoginBtn');
         const googleBtnWrap = document.getElementById('googleBtnWrap');
@@ -388,149 +388,100 @@
         const errorMessage = document.getElementById('errorMessage');
         const loadingBox = document.getElementById('loadingBox');
 
-        // Inicializar Google Sign-In con el botón oficial.
-        // Antes se usaba el aviso automático "One Tap" (prompt): Google lo bloquea por días si alguien
-        // lo cierra, y solo ofrece la cuenta abierta en Chrome. Por eso a algunos no les dejaba entrar
-        // y no había forma de cambiar de cuenta. El botón oficial siempre abre el selector de cuentas.
-        let googleListo = false;
-        function initGoogleSignIn() {
-            if (googleListo) return true;
-            if (!window.google?.accounts?.id) return false;
-            if (!window.GOOGLE_CLIENT_ID) {
-                googleBtnPlaceholder.textContent = 'Falta la configuración de Google. Contacta al administrador.';
-                return true;
-            }
-            window.google.accounts.id.initialize({
-                client_id: window.GOOGLE_CLIENT_ID,
-                callback: handleCredentialResponse,
-                auto_select: false,
-                cancel_on_tap_outside: true,
-                ux_mode: 'popup'
-            });
-            // No reutilizar en silencio la última cuenta usada
-            window.google.accounts.id.disableAutoSelect();
-
-            const ancho = Math.max(220, Math.min(400, googleBtnWrap.clientWidth || 320));
-            window.google.accounts.id.renderButton(googleLoginBtn, {
-                type: 'standard',
-                theme: 'outline',
-                size: 'large',
-                text: 'continue_with',
-                shape: 'rectangular',
-                logo_alignment: 'center',
-                locale: 'es',
-                width: ancho
-            });
+        // El botón inicia sesión con Google a través de Neon Auth. Google muestra su selector de
+        // cuentas (con "Usar otra cuenta"), así se puede elegir o cambiar de cuenta una sola vez.
+        function esperarGoogle() {
             googleBtnPlaceholder.remove();
             googleBtnWrap.classList.remove('cargando');
-            ajustarBotonGoogle();
-            googleListo = true;
-            return true;
+            googleLoginBtn.disabled = false;
         }
+        googleLoginBtn.addEventListener('click', () => iniciarConGoogle());
 
-        // Estirar el botón invisible de Google para que cubra todo nuestro botón.
-        // Si no aparece, se muestra el botón oficial de Google para no dejar a nadie sin poder entrar.
-        function ajustarBotonGoogle(intentos = 0) {
-            const interno = googleLoginBtn.firstElementChild;
-            // Google dibuja el botón como un div (role=button) o, en algunas versiones, como iframe
-            const visibles = [...googleLoginBtn.querySelectorAll('[role="button"], iframe')]
-                .filter(el => el.getBoundingClientRect().width >= 50 && el.getBoundingClientRect().height >= 20);
-            const boton = visibles[0];
-            if (!interno || !boton) {
-                if (intentos < 30) return setTimeout(() => ajustarBotonGoogle(intentos + 1), 100);
-                googleBtnWrap.classList.add('oficial');
-                return;
+        // Flujo de inicio de sesión con Neon Auth:
+        //  1. El botón lleva a Google por Neon Auth; Google muestra el selector de cuentas.
+        //     En una pestaña normal redirige a Google y vuelve aquí; dentro de un marco abre una ventana.
+        //  2. Con la sesión de Neon se verifica que el correo esté autorizado y se entra.
+        const LOGIN_PENDIENTE = 'kinetiq_login_pendiente';
+
+        async function esperarCliente() {
+            for (let i = 0; i < 60 && !window.supabaseClient?.supabase; i++) {
+                await new Promise(r => setTimeout(r, 150));
             }
-            interno.style.transform = '';
-            const base = boton.getBoundingClientRect();
-            const sx = googleBtnWrap.clientWidth / base.width;
-            const sy = googleBtnWrap.clientHeight / base.height;
-            interno.style.transform = `scale(${Math.max(1, sx).toFixed(3)}, ${Math.max(1, sy).toFixed(3)})`;
-        }
-        window.addEventListener('resize', () => { if (googleListo) ajustarBotonGoogle(30); });
-
-        // El script de Google carga async: esperar hasta ~10 s
-        function esperarGoogle(intentos = 0) {
-            if (initGoogleSignIn()) return;
-            if (intentos >= 50) {
-                googleBtnPlaceholder.textContent = 'No se pudo cargar Google. Revisa tu conexión o desactiva bloqueadores y recarga la página.';
-                return;
-            }
-            setTimeout(() => esperarGoogle(intentos + 1), 200);
+            return window.supabaseClient?.supabase || null;
         }
 
-        // Callback para Google Sign-In
-        async function handleCredentialResponse(response) {
+        async function iniciarConGoogle() {
+            googleLoginBtn.disabled = true;
             showLoading(true);
-            
-            try {
-                // Decodificar el JWT (sin verificar firma en cliente por simplicidad)
-                const base64Url = response.credential.split('.')[1];
-                const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-                const jsonPayload = decodeURIComponent(
-                    atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')
-                );
-                const userData = JSON.parse(jsonPayload);
-
-                let allowedUserAdmin = false;
-
-                // 1. Iniciar sesión en Supabase con el token de Google
-                if (window.supabaseClient?.supabase) {
-                    const { data: authData, error: authError } = await window.supabaseClient.supabase.auth.signInWithIdToken({
-                        provider: 'google',
-                        token: response.credential
-                    });
-                    
-                    if (authError || !authData?.user) {
-                        console.error('Error al iniciar sesión en Supabase:', authError);
-                        // El hook de Supabase rechaza (403) los correos que no están en la lista
-                        const noAutorizado = authError?.status === 403 || /autorizado/i.test(authError?.message || '');
-                        showError(noAutorizado
-                            ? `El correo ${userData.email || ''} no está autorizado. Pide acceso a un administrador o elige otra cuenta.`
-                            : 'Error al iniciar sesión. Intenta de nuevo.');
-                        showLoading(false);
-                        return;
-                    }
-                    
-
-                    // 2. Verificar que el email autenticado esté en allowed_users
-                    const userEmail = authData.user.email || userData.email;
-                    const { data: allowedUser, error: checkError } = await window.supabaseClient.supabase
-                        .from('allowed_users')
-                        .select('email, is_admin')
-                        .ilike('email', userEmail)
-                        .maybeSingle();
-                    
-                    allowedUserAdmin = allowedUser?.is_admin === true;
-                    if (checkError || !allowedUser) {
-                        console.warn('Usuario no autorizado:', userEmail);
-                        await window.supabaseClient.supabase.auth.signOut();
-                        sessionStorage.clear();
-                        localStorage.removeItem('preloadedReportes');
-                        showError(`El correo ${userEmail} no está autorizado.`);
-                        showLoading(false);
-                        return;
-                    }
-                    
-                }
-
-                // Guardar sesión
-                sessionStorage.setItem('userEmail', userData.email);
-                sessionStorage.setItem('userName', userData.name);
-                sessionStorage.setItem('userPicture', userData.picture);
-                sessionStorage.setItem('isLoggedIn', 'true');
-                // Para mostrar el botón "Accesos" al instante (la BD lo vuelve a verificar)
-                if (allowedUserAdmin) sessionStorage.setItem('isAdmin', '1');
-
-                // Redirigir a bienvenida
-                setTimeout(() => {
-                    window.location.href = 'bienvenida.html';
-                }, 500);
-            } catch (error) {
-                console.error('Error en Google Sign-In:', error);
-                showError('Error al iniciar sesión con Google');
+            const cliente = await esperarCliente();
+            if (!cliente) {
+                showError('No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.');
                 showLoading(false);
+                googleLoginBtn.disabled = false;
+                return;
             }
+            try {
+                sessionStorage.setItem(LOGIN_PENDIENTE, '1');
+                // Cliente Better Auth de Neon (dentro del adaptador compatible con Supabase)
+                await cliente.auth._betterAuth.signIn.social({
+                    provider: 'google',
+                    callbackURL: window.location.origin + window.location.pathname,
+                    errorCallbackURL: window.location.origin + window.location.pathname + '?error=acceso'
+                });
+                // En una pestaña normal la página ya salió hacia Google; si fue con ventana, terminar aquí
+                await completarLogin();
+            } catch (error) {
+                sessionStorage.removeItem(LOGIN_PENDIENTE);
+                console.error('Error en el inicio de sesión:', error);
+                showError(/cerr|closed/i.test(error?.message || '')
+                    ? 'Se cerró la ventana de Google antes de terminar. Intenta de nuevo.'
+                    : 'Error al iniciar sesión. Intenta de nuevo.');
+                showLoading(false);
+                googleLoginBtn.disabled = false;
+            }
+        }
+
+        async function completarLogin() {
+            showLoading(true);
+            const cliente = await esperarCliente();
+            const { data } = cliente ? await cliente.auth.getSession() : { data: null };
+            const session = data?.session;
+            if (!session?.user) {
+                sessionStorage.removeItem(LOGIN_PENDIENTE);
+                showLoading(false);
+                return false;
+            }
+            const user = session.user;
+            const userEmail = String(user.email || '').toLowerCase();
+
+            // Verificar que el correo esté autorizado (la base de datos lo vuelve a exigir con RLS)
+            const { data: allowedUser, error: checkError } = await cliente
+                .from('allowed_users')
+                .select('email, is_admin')
+                .eq('email', userEmail)
+                .maybeSingle();
+            sessionStorage.removeItem(LOGIN_PENDIENTE);
+
+            if (checkError || !allowedUser) {
+                console.warn('Usuario no autorizado:', userEmail);
+                await cliente.auth.signOut();
+                sessionStorage.clear();
+                localStorage.removeItem('preloadedReportes');
+                showError(`El correo ${userEmail} no está autorizado. Pide acceso a un administrador o elige otra cuenta.`);
+                showLoading(false);
+                return false;
+            }
+
+            const meta = user.user_metadata || {};
+            sessionStorage.setItem('userEmail', userEmail);
+            sessionStorage.setItem('userName', meta.displayName || meta.full_name || meta.name || userEmail);
+            sessionStorage.setItem('userPicture', meta.profileImageUrl || meta.avatar_url || meta.picture || '');
+            sessionStorage.setItem('isLoggedIn', 'true');
+            // Para mostrar el botón "Accesos" al instante (la BD lo vuelve a verificar)
+            if (allowedUser.is_admin === true) sessionStorage.setItem('isAdmin', '1');
+
+            window.location.replace('bienvenida.html');
+            return true;
         }
 
         // Helpers
@@ -554,13 +505,20 @@
             infoNotice.classList.add('active');
         }
 
-        // Verificar si ya está logueado
-        window.addEventListener('load', () => {
+        // Al cargar: si ya hay sesión, entrar; si se vuelve de Google, terminar el inicio de sesión
+        window.addEventListener('load', async () => {
             if (sessionStorage.getItem('isLoggedIn')) {
                 window.location.href = 'bienvenida.html';
-            } else {
-                esperarGoogle();
+                return;
             }
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('error')) {
+                sessionStorage.removeItem(LOGIN_PENDIENTE);
+                showError('Este correo no está autorizado para ingresar o se canceló el acceso. Pide acceso a un administrador o elige otra cuenta.');
+            } else if (sessionStorage.getItem(LOGIN_PENDIENTE) || params.has('neon_auth_session_verifier')) {
+                if (await completarLogin()) return;
+            }
+            esperarGoogle();
         });
     </script>
 </body>
