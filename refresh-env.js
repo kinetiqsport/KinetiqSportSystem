@@ -27,15 +27,16 @@ fs.readFileSync(envPath, 'utf-8').split('\n').forEach(line => {
     }
 });
 
-const anonKey = env.SUPABASE_ANON_KEY || '';
+const neonUrl = env.NEON_URL || '';
+const funcionUrl = env.KINETIQ_FUNCION_URL || '';
 const clientId = env.GOOGLE_CLIENT_ID || '';
 
-if (!anonKey) console.warn('⚠️  SUPABASE_ANON_KEY no está en .env');
 if (!clientId) console.warn('⚠️  GOOGLE_CLIENT_ID no está en .env');
 
 const content = [
     '// Generado por refresh-env.js - No editar manualmente',
-    `window.SUPABASE_ANON_KEY = ${JSON.stringify(anonKey)};`,
+    `window.NEON_URL = ${JSON.stringify(neonUrl)};`,
+    `window.KINETIQ_FUNCION_URL = ${JSON.stringify(funcionUrl)};`,
     `window.GOOGLE_CLIENT_ID = ${JSON.stringify(clientId)};`,
     ''
 ].join('\n');
