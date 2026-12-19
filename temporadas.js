@@ -248,10 +248,10 @@
         html[data-temporada] .logout-btn:hover { background: color-mix(in srgb, var(--tmp-a) 38%, transparent); border-color: var(--tmp-a); }
         html[data-temporada] .google-btn { border-color: var(--tmp-a); }
         html[data-temporada] .google-btn:hover { box-shadow: 0 10px 26px color-mix(in srgb, var(--tmp-a) 30%, transparent); border-color: var(--tmp-b); }
+        /* Marco de la barra lateral: aro de color con rayitas, sin tocar su fondo ni sus botones */
         html[data-temporada] .floating-sidebar {
-            border: 3px solid transparent;
-            background-image: linear-gradient(#fff, #fff), repeating-linear-gradient(135deg, var(--tmp-a) 0 8px, var(--tmp-b) 8px 16px);
-            background-origin: border-box; background-clip: padding-box, border-box;
+            box-shadow: 0 0 0 3px var(--tmp-b), 0 6px 22px rgba(0, 0, 0, 0.28);
+            outline: 3px dashed var(--tmp-a); outline-offset: 0;
         }
         html[data-temporada] .open-btn:hover { box-shadow: 0 6px 18px color-mix(in srgb, var(--tmp-a) 40%, transparent); }
         .tmp-boton { left: 50%; bottom: 10px; transform: translateX(-50%); width: 36px; height: 36px; font-size: 17px; opacity: 0.8; }
@@ -531,7 +531,14 @@
     }
     function dibujarEscena() {
         escenaEl.innerHTML = '';
-        const ancho = window.innerWidth, margen = (ancho - 1120) / 2;
+        const ancho = window.innerWidth;
+        // Ancho real del contenido de la página (cada una es distinta), para que los árboles no se monten encima
+        let util = 1120;
+        document.querySelectorAll('main, .container, .wrap, .page, .hero > div, .topbar > div').forEach(el => {
+            const r = el.getBoundingClientRect();
+            if (r.width > 300 && r.width < ancho - 40) util = Math.max(util, r.width);
+        });
+        const margen = (ancho - util) / 2;
         if (temporada.id === 'navidad') {
             const lista = [];
             if (margen >= 110) {
