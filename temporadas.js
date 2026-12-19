@@ -18,7 +18,7 @@
  *   Halloween ........ 20-31 oct
  *
  * Para probar: ?fecha=2026-10-25 simula esa fecha; ?temporada=halloween fuerza una; ?temporada=0 la apaga;
- *   ?movimiento=1 muestra las animaciones aunque el sistema pida reducir el movimiento.
+ *   ?movimiento=0 deja todo quieto (solo para pruebas).
  * Quien no quiera efectos los apaga con el botón de la esquina (se recuerda en ese navegador).
  */
 (function () {
@@ -79,7 +79,7 @@
             },
             colgantes: { tipo: 'luces', colores: ['#E5383B', '#F5B301', '#2E9E5B', '#2F8FDB'] },
             particulas: { tipo: 'copo', colores: ['#FFFFFF'], n: 60 },
-            eventos: ['trineo'],
+            eventos: ['trineo', 'fugaz', 'fuegos'],
             especial: f => ((f.getMonth() === 11 && f.getDate() === 31) || f.getMonth() === 0)
                 ? { eventos: ['fuegos'], cadencia: [3500, 8000] } : null
         },
@@ -148,8 +148,10 @@
     else temporada = TEMPORADAS.find(t => t.activa(HOY)) || null;
     if (!temporada) return;
 
-    // Se respeta la opción del sistema "reducir movimiento" (solo se puede saltar a propósito con ?movimiento=1 para probar)
-    const sinMovimiento = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) && params.get('movimiento') !== '1';
+    // Muchos equipos traen "reducir movimiento" activado sin que la persona lo sepa (ahorro de batería, por ejemplo)
+    // y eso dejaba la decoración sin nada. Por eso se muestra siempre, y se apaga con el botón de la esquina.
+    // (?movimiento=0 la deja quieta, solo para pruebas.)
+    const sinMovimiento = params.get('movimiento') === '0';
     const CLAVE = 'kinetiq_efectos_apagados';
     const leer = () => { try { return localStorage.getItem(CLAVE) === '1'; } catch (e) { return false; } };
     const guardar = v => { try { v ? localStorage.setItem(CLAVE, '1') : localStorage.removeItem(CLAVE); } catch (e) {} };
@@ -187,12 +189,85 @@
         }
         .tmp-boton:hover, .tmp-boton:focus-visible { opacity: 1; }
         .tmp-boton.apagado { filter: grayscale(1); opacity: 0.4; }
-        @media (max-width: 600px) { .tmp-boton { bottom: 76px; } }
         @media (prefers-reduced-motion: reduce) { .tmp-saludo { animation: none; } }
         @media print { .tmp-guirnalda, .tmp-lienzo, .tmp-boton, .tmp-saludo { display: none !important; } }
     `;
+    estilo.textContent += `
+        .tmp-escena { position: fixed; inset: 0; z-index: 845; pointer-events: none; }
+        .tmp-arbol { position: absolute; bottom: 0; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.14)); }
+        .tmp-adorno { pointer-events: auto; cursor: pointer; transform-box: fill-box; transform-origin: center; transition: transform 0.18s; animation: tmp-brillo 2.6s ease-in-out infinite; }
+        .tmp-adorno:hover { transform: scale(1.7); }
+        .tmp-estrella { pointer-events: auto; cursor: pointer; transform-box: fill-box; transform-origin: center; animation: tmp-pulso 1.8s ease-in-out infinite; filter: drop-shadow(0 0 7px #FFD54F); }
+        @keyframes tmp-pulso { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+        .tmp-rincon { position: absolute; bottom: 8px; display: flex; gap: 6px; }
+        .tmp-rincon-item { pointer-events: auto; cursor: pointer; font-size: 34px; line-height: 1; user-select: none; animation: tmp-bob 3s ease-in-out infinite; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.22)); }
+        .tmp-rincon-item:nth-child(2) { animation-delay: -1.4s; }
+        .tmp-rincon-item.salta { animation: tmp-salta 0.6s ease-out; }
+        @keyframes tmp-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+        @keyframes tmp-salta { 0% { transform: none; } 30% { transform: translateY(-24px) scale(1.3) rotate(-9deg); } 100% { transform: none; } }
+        .tmp-sombrero { position: absolute; z-index: 856; pointer-events: none; transform-origin: 70% 90%; animation: tmp-balanceo 4s ease-in-out infinite; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25)); }
+        @keyframes tmp-balanceo { 0%, 100% { transform: rotate(-15deg); } 50% { transform: rotate(-9deg); } }
+        @media (max-width: 600px) { .tmp-rincon-item { font-size: 26px; } }
+
+        /* Fondo y zonas oscuras */
+        html[data-temporada="navidad"] body { background: linear-gradient(180deg, #e1eff7 0%, #f2f8fb 42%, #fbfdfe 100%) fixed; }
+        html[data-temporada="halloween"] body { background: linear-gradient(180deg, #f1e9f6 0%, #fbf5ef 100%) fixed; }
+        html[data-temporada="navidad"] .hero, html[data-temporada="halloween"] .hero { position: relative; }
+        html[data-temporada="navidad"] .hero > *, html[data-temporada="halloween"] .hero > * { position: relative; z-index: 1; }
+        html[data-temporada="navidad"] .brand-panel > *:not(.motion-lines), html[data-temporada="halloween"] .brand-panel > *:not(.motion-lines) { position: relative; z-index: 1; }
+        html[data-temporada] .kpis { position: relative; z-index: 2; }
+        html[data-temporada="navidad"] .hero::before, html[data-temporada="halloween"] .hero::before,
+        html[data-temporada="navidad"] .brand-panel::before, html[data-temporada="halloween"] .brand-panel::before {
+            content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+            background-image:
+                radial-gradient(1.6px 1.6px at 7% 18%, #fff 50%, transparent 52%),
+                radial-gradient(1.2px 1.2px at 15% 62%, #fff 50%, transparent 52%),
+                radial-gradient(2px 2px at 27% 30%, #fff 50%, transparent 52%),
+                radial-gradient(1.3px 1.3px at 38% 74%, #fff 50%, transparent 52%),
+                radial-gradient(1.8px 1.8px at 52% 14%, #fff 50%, transparent 52%),
+                radial-gradient(1.2px 1.2px at 63% 55%, #fff 50%, transparent 52%),
+                radial-gradient(2px 2px at 74% 26%, #fff 50%, transparent 52%),
+                radial-gradient(1.4px 1.4px at 85% 68%, #fff 50%, transparent 52%),
+                radial-gradient(1.6px 1.6px at 93% 20%, #fff 50%, transparent 52%),
+                radial-gradient(1.1px 1.1px at 44% 40%, #fff 50%, transparent 52%);
+            animation: tmp-estrellas 3.6s ease-in-out infinite alternate;
+        }
+        @keyframes tmp-estrellas { from { opacity: 0.25; } to { opacity: 0.95; } }
+
+        /* Botones y tarjetas con el estilo de la temporada */
+        html[data-temporada] .action-card:hover { border-color: var(--tmp-a); box-shadow: 0 16px 34px color-mix(in srgb, var(--tmp-a) 24%, transparent); }
+        html[data-temporada] .action-card::before {
+            content: ''; position: absolute; top: -1px; left: 22px; right: 22px; height: 5px; border-radius: 0 0 8px 8px;
+            background: repeating-linear-gradient(135deg, var(--tmp-a) 0 9px, var(--tmp-b) 9px 18px);
+        }
+        html[data-temporada] .action-card::after { content: var(--tmp-e1); position: absolute; top: 14px; right: 16px; font-size: 22px; transition: transform 0.25s; }
+        html[data-temporada] .action-card:nth-child(2)::after { content: var(--tmp-e2); }
+        html[data-temporada] .action-card:nth-child(3)::after { content: var(--tmp-e3); }
+        html[data-temporada] .action-card:hover::after { transform: scale(1.4) rotate(-12deg); }
+        html[data-temporada] .kpi { box-shadow: inset 0 3px 0 var(--tmp-a), 0 8px 22px rgba(15, 26, 31, 0.07); }
+        html[data-temporada] .logout-btn:hover { background: color-mix(in srgb, var(--tmp-a) 38%, transparent); border-color: var(--tmp-a); }
+        html[data-temporada] .google-btn { border-color: var(--tmp-a); }
+        html[data-temporada] .google-btn:hover { box-shadow: 0 10px 26px color-mix(in srgb, var(--tmp-a) 30%, transparent); border-color: var(--tmp-b); }
+        html[data-temporada] .floating-sidebar {
+            border: 3px solid transparent;
+            background-image: linear-gradient(#fff, #fff), repeating-linear-gradient(135deg, var(--tmp-a) 0 8px, var(--tmp-b) 8px 16px);
+            background-origin: border-box; background-clip: padding-box, border-box;
+        }
+        html[data-temporada] .open-btn:hover { box-shadow: 0 6px 18px color-mix(in srgb, var(--tmp-a) 40%, transparent); }
+        .tmp-boton { left: 50%; bottom: 10px; transform: translateX(-50%); width: 36px; height: 36px; font-size: 17px; opacity: 0.8; }
+        @media print { .tmp-escena, .tmp-sombrero { display: none !important; } }
+    `;
     document.head.appendChild(estilo);
     document.documentElement.setAttribute('data-temporada', temporada.id);
+    const CARTAS = {
+        navidad: ['🎁', '🔔', '⛄'], halloween: ['🎃', '👻', '🦇'], amor: ['💖', '💌', '💗'], madre: ['🌸', '🌷', '🌺'],
+        mujer: ['💜', '🌷', '💐'], padre: ['👔', '⚽', '🏆'], patria: ['🟡', '🔵', '🔴'], fisio: ['💪', '🦵', '💙'],
+        carnaval: ['🎭', '🥁', '🎶'], semanasanta: ['🕊️', '🌿', '✨']
+    };
+    const raiz = document.documentElement.style;
+    raiz.setProperty('--tmp-a', temporada.chip[0]);
+    raiz.setProperty('--tmp-b', temporada.chip[1]);
+    (CARTAS[temporada.id] || ['✨', '✨', '✨']).forEach((e, i) => raiz.setProperty('--tmp-e' + (i + 1), '"' + e + '"'));
 
     // ---------- Guirnalda ----------
     let guirnalda = null;
@@ -335,7 +410,10 @@
             });
         },
         trineo() {
-            sprites.push({ emoji: '🛷', x: -80, y: azar(H * 0.1, H * 0.3), vx: azar(2.4, 3.2), vy: azar(0.05, 0.25), size: 40, estela: true });
+            sprites.push({ emoji: '🦌🦌🛷', x: -160, y: azar(H * 0.1, H * 0.28), vx: azar(2.6, 3.4), vy: azar(0.05, 0.25), size: 44, estela: true });
+        },
+        fugaz() {
+            sprites.push({ emoji: '🌠', x: azar(-60, W * 0.3), y: azar(-20, H * 0.15), vx: azar(6, 8.5), vy: azar(2.6, 4), size: 30, estela: true });
         },
         murcielagos() {
             const base = azar(H * 0.12, H * 0.4);
@@ -346,25 +424,32 @@
     };
     function cfgEventos() {
         const esp = temporada.especial && temporada.especial(HOY);
-        return esp || { eventos: temporada.eventos, cadencia: [28000, 70000] };
+        return esp || { eventos: temporada.eventos, cadencia: [16000, 38000] };
     }
     function programarEvento(t, primero) {
         const c = cfgEventos();
-        proximoEvento = t + (primero ? azar(6000, 11000) : azar(c.cadencia[0], c.cadencia[1]));
+        proximoEvento = t + (primero ? azar(4000, 7000) : azar(c.cadencia[0], c.cadencia[1]));
     }
     function lanzarEvento() {
         const lista = cfgEventos().eventos;
         if (lista.length) EVENTOS[elige(lista)]();
     }
-    function explosionClick(x, y) {
+    function explosionClick(x, y, grande) {
         const colores = COLORES_FX();
-        for (let i = 0; i < 12; i++) {
-            const a = azar(0, 6.283), v = azar(1.2, 3.4);
-            const forma = P.tipo === 'copo' ? 'punto' : P.tipo === 'corazon' ? 'corazon' : 'papel';
-            chispa(x, y, Math.cos(a) * v, Math.sin(a) * v - 1, P.tipo === 'copo' ? '#FFFFFF' : elige(colores), azar(30, 55), forma, azar(2.4, 4.6), 0.07);
+        const n = grande ? 30 : 16;
+        for (let i = 0; i < n; i++) {
+            const a = azar(0, 6.283), v = azar(1.4, grande ? 5 : 3.6);
+            let forma = i % 3 === 0 ? 'estrella' : (P.tipo === 'corazon' ? 'corazon' : (P.tipo === 'copo' ? 'punto' : 'papel'));
+            chispa(x, y, Math.cos(a) * v, Math.sin(a) * v - 1.2, elige(colores), azar(32, 62), forma, azar(2.4, 4.8), 0.08);
         }
     }
 
+    function dibujarEstrella(x, y, r, rot) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.38 : r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+        ctx.closePath(); ctx.fill(); ctx.restore();
+    }
     function actualizarFx() {
         for (let i = fx.length - 1; i >= 0; i--) {
             const p = fx[i];
@@ -378,6 +463,8 @@
                 ctx.fillRect(-p.r, -p.r * 0.5, p.r * 2, p.r); ctx.restore();
             } else if (p.forma === 'corazon') {
                 dibujarCorazon(p.x, p.y, p.r);
+            } else if (p.forma === 'estrella') {
+                dibujarEstrella(p.x, p.y, p.r * 1.7, p.rot);
             } else {
                 ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
             }
@@ -390,7 +477,7 @@
             s.x += s.vx; s.y += s.vy;
             if (s.onda !== undefined) { s.onda += 0.09; s.y += Math.sin(s.onda) * s.amp * 1.6; }
             if (s.estela && Math.random() < 0.7) chispa(s.x - s.size * 0.4, s.y + s.size * 0.2, azar(-0.6, 0), azar(-0.2, 0.5), elige(['#FFFFFF', '#FFD54F', '#FF8A80']), azar(26, 44), 'punto', azar(1.2, 2.4), 0.02);
-            if (s.x > W + 100) { sprites.splice(i, 1); continue; }
+            if (s.x > W + 200 || s.y > H + 80) { sprites.splice(i, 1); continue; }
             ctx.font = `${Math.round(s.size)}px ${FUENTE_EMOJI}`;
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillText(s.emoji, s.x, s.y);
@@ -423,6 +510,71 @@
         W = lienzo.width = window.innerWidth;
         H = lienzo.height = window.innerHeight;
         crearAmbientales();
+    }
+
+
+    // ---------- Escena: árboles con adornos (Navidad) o adornos de esquina (otras temporadas) ----------
+    let escenaEl = null, sombreros = [];
+    const COLORES_ADORNO = ['#E5383B', '#F5B301', '#2F8FDB', '#E91E63', '#7E57C2', '#26C6DA', '#FFFFFF'];
+    function arbolSVG(w, h) {
+        const orn = [[50, 46], [39, 62], [61, 64], [30, 88], [52, 84], [72, 90], [22, 114], [44, 110], [66, 112], [84, 116]];
+        let v = `<svg viewBox="0 0 100 150" width="${w}" height="${h}" aria-hidden="true" style="overflow:visible">`;
+        v += '<ellipse cx="50" cy="146" rx="47" ry="7" fill="#fff" stroke="rgba(110,160,195,.5)"/>';
+        v += '<rect x="45" y="126" width="10" height="20" rx="2" fill="#6D4C41"/>';
+        v += '<polygon points="50,16 80,68 20,68" fill="#1f7a3d"/><polygon points="50,40 89,102 11,102" fill="#26913f"/><polygon points="50,66 97,134 3,134" fill="#2da64a"/>';
+        v += '<path d="M50 16 L58 30 Q54 28 50 32 Q46 28 42 30Z M39 54 Q50 60 61 54 L66 62 Q50 68 34 62Z" fill="#fff" opacity=".92"/>';
+        orn.forEach(([x, y], i) => {
+            v += `<circle class="tmp-adorno" style="animation-delay:-${(i * 0.43).toFixed(2)}s" cx="${x}" cy="${y}" r="4.6" fill="${COLORES_ADORNO[(i * 2) % 6]}" stroke="rgba(255,255,255,.7)" stroke-width="1"/>`;
+        });
+        v += '<polygon class="tmp-estrella" points="50,-6 54,4 64,4 56,10 59,20 50,14 41,20 44,10 36,4 46,4" fill="#FFD54F" stroke="#F9A825" stroke-width="1"/>';
+        return v + '</svg>';
+    }
+    function dibujarEscena() {
+        escenaEl.innerHTML = '';
+        const ancho = window.innerWidth, margen = (ancho - 1120) / 2;
+        if (temporada.id === 'navidad') {
+            const lista = [];
+            if (margen >= 110) {
+                const w = Math.min(124, margen - 24);
+                lista.push({ x: 12, w }, { x: ancho - 12 - w, w });
+                if (margen >= 270) { const w2 = w * 0.7; lista.push({ x: 12 + w + 6, w: w2 }, { x: ancho - 12 - w - 6 - w2, w: w2 }); }
+            } else {
+                const w = ancho < 600 ? 50 : 64;
+                lista.push({ x: 4, w }, { x: ancho - 4 - w, w });
+            }
+            lista.forEach(a => {
+                const d = document.createElement('div');
+                d.className = 'tmp-arbol';
+                d.style.cssText = `left:${a.x}px;width:${a.w}px`;
+                d.innerHTML = arbolSVG(a.w, a.w * 1.5);
+                escenaEl.appendChild(d);
+            });
+        } else {
+            const e = CARTAS[temporada.id] || ['✨', '✨', '✨'];
+            [[{ lado: 'left', items: [e[0], e[1]] }], [{ lado: 'right', items: [e[2], e[0]] }]].forEach(([c]) => {
+                const d = document.createElement('div');
+                d.className = 'tmp-rincon';
+                d.style[c.lado] = '12px';
+                d.innerHTML = c.items.map(x => `<span class="tmp-rincon-item">${x}</span>`).join('');
+                escenaEl.appendChild(d);
+            });
+        }
+    }
+    function ponerSombreros() {
+        sombreros.forEach(el => el.remove());
+        sombreros = [];
+        if (temporada.id !== 'navidad') return;
+        document.querySelectorAll('.brand img, .logo-img').forEach(img => {
+            const r = img.getBoundingClientRect();
+            if (r.width < 20 || r.height < 20) return;
+            const w = r.width * 0.66, h = w * 0.88;
+            const d = document.createElement('div');
+            d.className = 'tmp-sombrero';
+            d.style.cssText = `left:${r.left + window.scrollX - w * 0.14}px;top:${r.top + window.scrollY - h * 0.7}px;width:${w}px;height:${h}px`;
+            d.innerHTML = '<svg viewBox="0 0 100 88" width="100%" height="100%" aria-hidden="true"><path d="M10 74 C13 34 42 10 78 16 C72 28 84 44 91 74Z" fill="#D32F2F"/><path d="M10 74 C13 34 42 10 78 16 C60 30 40 50 10 74Z" fill="#B71C1C" opacity=".35"/><rect x="3" y="64" width="94" height="22" rx="11" fill="#fff"/><circle cx="82" cy="15" r="10" fill="#fff"/></svg>';
+            document.body.appendChild(d);
+            sombreros.push(d);
+        });
     }
 
     // ---------- Saludo ----------
@@ -467,22 +619,47 @@
             });
             document.body.appendChild(boton);
 
-            window.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; }, { passive: true });
+            let ultimaEstela = 0;
+            window.addEventListener('mousemove', e => {
+                mx = e.clientX; my = e.clientY;
+                const t = performance.now();
+                if (corriendo && t - ultimaEstela > 36) {
+                    ultimaEstela = t;
+                    chispa(mx + azar(-4, 4), my + azar(-4, 4), azar(-0.4, 0.4), azar(0.1, 0.9), elige(COLORES_FX()), 30, 'estrella', azar(1.8, 3.2), 0.02);
+                }
+            }, { passive: true });
             window.addEventListener('mouseleave', () => { mx = my = -999; });
             // Un toque de juego: al hacer clic en una zona libre salen chispas de la temporada
             window.addEventListener('click', e => {
-                if (!corriendo || e.target.closest('input, select, textarea, button, a, label, [role="button"]')) return;
-                explosionClick(e.clientX, e.clientY);
+                if (!corriendo || e.target.closest('input, select, textarea, button, a, label, [role="button"], .tmp-escena')) return;
+                explosionClick(e.clientX, e.clientY, false);
             }, { passive: true });
         }
 
+        escenaEl = document.createElement('div');
+        escenaEl.className = 'tmp-escena';
+        document.body.appendChild(escenaEl);
+        dibujarEscena();
+        escenaEl.addEventListener('click', e => {
+            const blanco = e.target.closest('.tmp-adorno, .tmp-estrella, .tmp-rincon-item');
+            if (!blanco) return;
+            const r = blanco.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+            if (blanco.classList.contains('tmp-adorno')) blanco.setAttribute('fill', elige(COLORES_ADORNO));
+            else if (blanco.classList.contains('tmp-rincon-item')) { blanco.classList.remove('salta'); void blanco.offsetWidth; blanco.classList.add('salta'); }
+            else if (corriendo) EVENTOS.fuegos();
+            if (corriendo) explosionClick(x, y, true);
+        });
+        ponerSombreros();
+        setTimeout(ponerSombreros, 900);
+        setTimeout(ponerSombreros, 2600);
+        window.addEventListener('load', ponerSombreros);
         agregarSaludo();
         arrancar();
 
         let espera;
         window.addEventListener('resize', () => {
             clearTimeout(espera);
-            espera = setTimeout(() => { dibujarGuirnalda(); ajustar(); }, 150);
+            espera = setTimeout(() => { dibujarGuirnalda(); ajustar(); dibujarEscena(); ponerSombreros(); }, 150);
         });
         document.addEventListener('visibilitychange', () => (document.hidden ? parar() : arrancar()));
     }
