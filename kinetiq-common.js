@@ -1186,6 +1186,7 @@
         anotarModificacion,
         limpiarAdjuntosQuitados,
         confirmarLimpiar,
+        formularioTieneDatos,
         botonesValoraciones,
         initBorrador,
         descartarBorrador,

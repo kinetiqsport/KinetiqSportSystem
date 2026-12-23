@@ -76,66 +76,182 @@
         });
     }
 
-    // ---------- 3) Paleta de comandos ----------
+    // ---------- 3) Paleta de comandos y navegación (Ctrl + K) ----------
+    const ICONOS = {
+        buscar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
+        pacientes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+        ir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 14 0"/><path d="m13 6 6 6-6 6"/></svg>'
+    };
+    const enFormulario = () => !!document.getElementById('reportForm');
+    function salirSeguro(destino) {
+        // En un formulario con datos escritos, avisar antes de irse (se perdería lo no guardado)
+        if (enFormulario() && window.Kinetiq?.formularioTieneDatos?.() &&
+            !window.confirm('Tienes datos escritos sin guardar en este formulario.\n\n¿Salir de todos modos? (queda un borrador por 48 horas en este equipo)')) return false;
+        location.href = destino;
+        return true;
+    }
+
+    let pacientesCache = null, pacientesCargando = null;
+    function pacientesLocales() {
+        for (const k of ['resumenInicio', 'preloadedReportes']) {
+            try { const c = JSON.parse(sessionStorage.getItem(k) || 'null'); if (c && Array.isArray(c.data)) return c.data; } catch (e) { /* siguiente */ }
+        }
+        return null;
+    }
+    async function cargarPacientes() {
+        if (pacientesCache) return pacientesCache;
+        const local = pacientesLocales();
+        if (local) return (pacientesCache = local);
+        if (pacientesCargando) return pacientesCargando;
+        pacientesCargando = (async () => {
+            try {
+                for (let i = 0; i < 30 && !window.supabaseClient?.supabase; i++) await new Promise(r => setTimeout(r, 150));
+                const c = window.supabaseClient;
+                if (!c || sessionStorage.getItem('demoMode') === 'true') return [];
+                const data = await (c.getResumenReportes ? c.getResumenReportes() : c.getAllReportes());
+                try { sessionStorage.setItem('resumenInicio', JSON.stringify({ data, timestamp: Date.now() })); } catch (e) { /* cuota */ }
+                return (pacientesCache = data || []);
+            } catch (e) { return []; } finally { pacientesCargando = null; }
+        })();
+        return pacientesCargando;
+    }
+
+    const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     function paleta() {
         if (/login\.html/i.test(location.pathname) || document.querySelector('.kq-paleta')) return;
+        const esAdmin = sessionStorage.getItem('isAdmin') === '1' || (document.getElementById('adminLink') && !document.getElementById('adminLink').hidden);
         const acciones = [
-            { t: 'Ir a Inicio', k: 'inicio home', go: 'bienvenida.html', ic: '🏠' },
-            { t: 'Pacientes y analítica', k: 'pacientes buscar analitica graficas', go: 'ver-reportes.html', ic: '👥' },
-            { t: 'Nueva valoración · Fisioterapia deportiva', k: 'nueva deportiva pisada valoracion', go: 'index.html', ic: '🏃' },
-            { t: 'Nueva valoración · Piso pélvico', k: 'nueva pelvico valoracion', go: 'reporte-piso-pelvico.html', ic: '🪷' }
+            { g: 'Ir a', t: 'Inicio', k: 'inicio home', go: 'bienvenida.html', ic: '🏠' },
+            { g: 'Ir a', t: 'Pacientes', k: 'pacientes buscar registro', go: 'ver-reportes.html', ic: '👥' },
+            { g: 'Ir a', t: 'Analítica', k: 'analitica graficas estadisticas', go: 'ver-reportes.html#analitica', ic: '📊' },
+            ...(esAdmin ? [{ g: 'Ir a', t: 'Accesos (quién puede ingresar)', k: 'admin accesos correos personal', go: 'admin.html', ic: '🔑' }] : []),
+            { g: 'Crear', t: 'Nueva valoración · Fisioterapia deportiva', k: 'nueva deportiva pisada valoracion', go: 'index.html', ic: '🏃' },
+            { g: 'Crear', t: 'Nueva valoración · Piso pélvico', k: 'nueva pelvico valoracion', go: 'reporte-piso-pelvico.html', ic: '🪷' }
         ];
-        const admin = document.getElementById('adminLink');
-        if (admin && !admin.hidden) acciones.push({ t: 'Accesos (administración)', k: 'admin accesos correos', go: 'admin.html', ic: '🔑' });
-        const efectos = document.querySelector('.tmp-boton');
-        if (efectos) acciones.push({ t: 'Encender / apagar efectos de temporada', k: 'efectos decoracion temporada', fn: () => document.querySelector('.tmp-boton')?.click(), ic: '✨' });
-        if (typeof window.secureLogout === 'function') acciones.push({ t: 'Cerrar sesión', k: 'salir logout', fn: () => window.secureLogout(), ic: '🚪' });
+        acciones.push({ g: 'Más', t: 'Encender / apagar efectos de temporada', k: 'efectos decoracion temporada navidad', fn: () => document.querySelector('.tmp-boton')?.click(), ic: '✨' });
+        if (typeof window.secureLogout === 'function') acciones.push({ g: 'Más', t: 'Cerrar sesión', k: 'salir logout', fn: () => window.secureLogout(), ic: '🚪' });
 
         const raiz = document.createElement('div');
         raiz.className = 'kq-paleta';
-        raiz.innerHTML = `<div class="kq-paleta-caja" role="dialog" aria-modal="true" aria-label="Ir a…">
-            <input type="text" placeholder="Escribe para ir a…" aria-label="Buscar acción" autocomplete="off" spellcheck="false">
+        raiz.innerHTML = `<div class="kq-paleta-caja" role="dialog" aria-modal="true" aria-label="Buscar o ir a…">
+            <div class="kq-paleta-campo">${ICONOS.buscar}<input type="text" placeholder="Busca un paciente (nombre o cédula) o escribe a dónde ir…" aria-label="Buscar" autocomplete="off" spellcheck="false"></div>
             <ul role="listbox"></ul>
             <div class="kq-paleta-pie"><span><kbd>↑</kbd> <kbd>↓</kbd> moverse</span><span><kbd>Enter</kbd> abrir</span><span><kbd>Esc</kbd> cerrar</span></div></div>`;
         document.body.appendChild(raiz);
         const entrada = raiz.querySelector('input'), lista = raiz.querySelector('ul');
-        let visibles = [], sel = 0, previo = null;
+        let visibles = [], sel = 0, previo = null, tokenBusqueda = 0;
 
-        const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        function render() {
+        function iniciales(n) { return n.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p.charAt(0).toUpperCase()).join('') || '?'; }
+        function pintar(pacientes) {
             const q = norm(entrada.value.trim());
-            visibles = acciones.filter(a => !q || norm(a.t + ' ' + a.k).includes(q));
+            const acc = acciones.filter(a => !q || norm(a.t + ' ' + a.k).includes(q));
+            visibles = [...pacientes.map(p => ({ ...p, tipo: 'p' })), ...acc];
             sel = Math.min(sel, Math.max(0, visibles.length - 1));
-            lista.innerHTML = visibles.length
-                ? visibles.map((a, i) => `<li role="option" data-i="${i}" aria-selected="${i === sel}"><span aria-hidden="true">${a.ic}</span>${esc(a.t)}</li>`).join('')
-                : '<li aria-disabled="true">Sin resultados</li>';
+            let html = '', grupoActual = '';
+            visibles.forEach((a, i) => {
+                const grupo = a.tipo === 'p' ? 'Pacientes' : a.g;
+                if (grupo !== grupoActual) { grupoActual = grupo; html += `<li class="kq-grupo" role="presentation">${esc(grupo)}</li>`; }
+                if (a.tipo === 'p') {
+                    const pel = a.tipo_reporte === 'piso_pelvico';
+                    html += `<li role="option" data-i="${i}" aria-selected="${i === sel}"><span class="kq-av ${pel ? 'pel' : ''}" aria-hidden="true">${esc(iniciales(a.nombreCompleto))}</span><span class="kq-t">${esc(a.nombreCompleto)}<small>CC ${esc(a.cedula || '-')}</small></span><small>${pel ? 'Piso pélvico' : 'Fisio deportiva'}</small></li>`;
+                } else {
+                    html += `<li role="option" data-i="${i}" aria-selected="${i === sel}"><span class="kq-ic" aria-hidden="true">${a.ic}</span><span class="kq-t">${esc(a.t)}</span></li>`;
+                }
+            });
+            lista.innerHTML = html || '<li class="kq-vacio" aria-disabled="true">Sin resultados</li>';
+            lista.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
         }
-        function abrir() { previo = document.activeElement; raiz.classList.add('abierta'); entrada.value = ''; sel = 0; render(); entrada.focus(); }
+        async function render() {
+            const q = norm(entrada.value.trim());
+            const yo = ++tokenBusqueda;
+            pintar([]);
+            if (q.length < 2) return;
+            const todos = await cargarPacientes();
+            if (yo !== tokenBusqueda) return;
+            const vistos = new Set(), res = [];
+            for (const r of todos) {
+                const nombreCompleto = `${r.nombre || ''} ${r.apellido || ''}`.trim() || 'Paciente sin nombre';
+                if (!(norm(nombreCompleto).includes(q) || String(r.cedula || '').includes(q))) continue;
+                const clave = String(r.cedula || r.id) + '|' + (r.tipo_reporte || '');
+                if (vistos.has(clave)) continue;
+                vistos.add(clave);
+                res.push({ ...r, nombreCompleto });
+                if (res.length >= 6) break;
+            }
+            pintar(res);
+        }
+        function abrir() { previo = document.activeElement; raiz.classList.add('abierta'); entrada.value = ''; sel = 0; render(); entrada.focus(); cargarPacientes(); }
         function cerrar() { raiz.classList.remove('abierta'); previo?.focus?.(); }
-        function ejecutar(a) { if (!a) return; cerrar(); if (a.fn) a.fn(); else location.href = a.go; }
+        async function ejecutar(a) {
+            if (!a) return;
+            if (a.tipo === 'p') {
+                cerrar();
+                let completo = a;
+                try { if (!a.reporte_json && window.supabaseClient?.getReporteById) completo = (await window.supabaseClient.getReporteById(a.id)) || a; } catch (e) { return; }
+                if (enFormulario() && window.Kinetiq?.formularioTieneDatos?.() && !window.confirm('Tienes datos escritos sin guardar. ¿Abrir otro paciente de todos modos?')) return;
+                window.Kinetiq?.abrirValoracion(completo);
+                return;
+            }
+            cerrar();
+            if (a.fn) a.fn(); else salirSeguro(a.go);
+        }
+        window.kqPaleta = { abrir, cerrar };
 
         document.addEventListener('keydown', e => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); raiz.classList.contains('abierta') ? cerrar() : abrir(); return; }
             if (!raiz.classList.contains('abierta')) return;
+            const n = Math.max(1, visibles.length);
             if (e.key === 'Escape') { e.preventDefault(); cerrar(); }
-            else if (e.key === 'ArrowDown') { e.preventDefault(); sel = (sel + 1) % Math.max(1, visibles.length); render(); }
-            else if (e.key === 'ArrowUp') { e.preventDefault(); sel = (sel - 1 + visibles.length) % Math.max(1, visibles.length); render(); }
+            else if (e.key === 'ArrowDown') { e.preventDefault(); sel = (sel + 1) % n; pintar(visibles.filter(v => v.tipo === 'p')); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); sel = (sel - 1 + n) % n; pintar(visibles.filter(v => v.tipo === 'p')); }
             else if (e.key === 'Enter') { e.preventDefault(); ejecutar(visibles[sel]); }
         });
         entrada.addEventListener('input', () => { sel = 0; render(); });
         lista.addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) ejecutar(visibles[+li.dataset.i]); });
         raiz.addEventListener('mousedown', e => { if (e.target === raiz) cerrar(); });
 
-        const atajo = document.createElement('div');
-        atajo.className = 'kq-atajo';
-        atajo.innerHTML = '<button type="button" title="Ir rápido a cualquier parte">Ctrl K · Ir a…</button>';
-        atajo.firstChild.addEventListener('click', abrir);
-        document.body.appendChild(atajo);
+        // Entrada visible a la búsqueda: dentro de la barra superior (nunca flotando sobre la decoración)
+        const barra = document.querySelector('.topbar-inner');
+        if (barra) {
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = 'kq-ir';
+            pill.title = 'Buscar un paciente o ir a cualquier parte (Ctrl + K)';
+            pill.innerHTML = `${ICONOS.buscar}<span class="kq-ir-txt">Buscar o ir a…</span><kbd>Ctrl K</kbd>`;
+            pill.addEventListener('click', abrir);
+            const derecha = barra.querySelector('.user-box, .top-actions, .home-link');
+            barra.insertBefore(pill, derecha || null);
+        }
+    }
+
+    // ---------- 4) Barra lateral de los formularios: acciones + navegación ----------
+    function barraLateral() {
+        const rail = document.querySelector('.floating-sidebar');
+        if (!rail) return;
+        const acciones = [...rail.children];
+        const sep = document.createElement('div'); sep.className = 'kq-rail-sep'; sep.setAttribute('role', 'separator');
+        const pac = document.createElement('a');
+        pac.className = 'action-button kq-nav'; pac.href = 'ver-reportes.html'; pac.title = 'Pacientes y analítica';
+        pac.innerHTML = `${ICONOS.pacientes.replace('<svg ', '<svg class="ui-icon" ')}<div class="action-button-label">Pacientes</div>`;
+        pac.addEventListener('click', e => { e.preventDefault(); salirSeguro('ver-reportes.html'); });
+        const ir = document.createElement('button');
+        ir.type = 'button'; ir.className = 'action-button kq-nav'; ir.title = 'Buscar un paciente o ir a cualquier parte (Ctrl + K)';
+        ir.innerHTML = `${ICONOS.buscar.replace('<svg ', '<svg class="ui-icon" ')}<div class="action-button-label">Ir a… <kbd>Ctrl K</kbd></div>`;
+        ir.addEventListener('click', () => window.kqPaleta?.abrir());
+        rail.append(sep, pac, ir);
+        // El botón "Inicio" ya existe: avisa si hay datos sin guardar
+        acciones.filter(a => a.tagName === 'A' && /bienvenida/.test(a.getAttribute('href') || '')).forEach(a => {
+            a.classList.add('kq-nav');
+            a.addEventListener('click', e => { e.preventDefault(); salirSeguro('bienvenida.html'); });
+        });
+        rail.setAttribute('role', 'toolbar');
+        rail.setAttribute('aria-label', 'Acciones y navegación');
     }
 
     function iniciar() {
-        barraEstado(); numerosInicio(); paleta();
+        barraEstado(); numerosInicio(); paleta(); barraLateral();
         if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
     }
+
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();
