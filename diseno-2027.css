@@ -156,86 +156,129 @@
 @media (max-width: 768px) { .kq-ir-txt, .kq-ir kbd { display: none; } .kq-ir { padding: 9px 11px; } }
 
 /* =========================================================================
-   Barra lateral 2027 de los formularios: riel de vidrio con el color del módulo.
-   Compacta (solo íconos) y se despliega con etiquetas al pasar el mouse o con el teclado.
-   Incluye navegación (Inicio, Pacientes, Ir a… Ctrl K).
+   Formularios: barra lateral FIJA con etiquetas (escritorio y tablet)
+   y barra inferior tipo app en celular. Siempre visible, nunca se esconde.
    ========================================================================= */
+html body[class*="modulo-"] .floating-sidebar .kq-rail-cap,
+html body[class*="modulo-"] .floating-sidebar .kq-rail-brand { display: none; }
+html body[class*="modulo-"] .kq-mas, html body[class*="modulo-"] .kq-mas-fondo { display: none; }
+html body[class*="modulo-"] .floating-sidebar [data-kq="mas"] { display: none; }
+
 @media (min-width: 769px) {
+    :is(.modulo-deportivo, .modulo-pelvico) { padding-left: 84px; }
     html body[class*="modulo-"] .floating-sidebar {
-        right: 16px; top: 50%; transform: translateY(-50%);
-        width: 60px; padding: 8px; gap: 4px; overflow: hidden; max-height: none;
-        align-items: stretch; flex-direction: column;
-        background: linear-gradient(180deg, color-mix(in oklab, white 88%, var(--primary-color)) 0%, rgba(255,255,255,.9) 38%);
-        -webkit-backdrop-filter: saturate(170%) blur(16px); backdrop-filter: saturate(170%) blur(16px);
-        border: 1px solid color-mix(in oklab, var(--primary-color) 22%, white);
-        border-radius: 24px;
-        box-shadow: 0 18px 44px -14px color-mix(in oklab, var(--primary-color) 45%, transparent), 0 2px 8px rgba(15,26,31,.06);
-        transition: width .3s var(--kq-ease), box-shadow .3s var(--kq-ease);
+        left: 0; right: auto; top: 0; bottom: 0; transform: none; width: 84px; max-height: none;
+        padding: 14px 8px 16px; gap: 4px; flex-direction: column; align-items: stretch; overflow-x: hidden; overflow-y: auto;
+        background: linear-gradient(180deg, color-mix(in oklab, var(--primary-color) 38%, #0d1d22) 0%, #0d1d22 46%, #0a1417 100%);
+        border: 0; border-right: 1px solid rgba(255,255,255,.08); border-radius: 0; box-shadow: 8px 0 30px -18px rgba(8,20,24,.5);
+        z-index: 870; scrollbar-width: none;
     }
-    html body[class*="modulo-"] .floating-sidebar:hover,
-    html body[class*="modulo-"] .floating-sidebar:focus-within { width: 208px; box-shadow: 0 24px 56px -14px color-mix(in oklab, var(--primary-color) 55%, transparent), 0 2px 10px rgba(15,26,31,.08); }
+    html body[class*="modulo-"] .floating-sidebar::-webkit-scrollbar { display: none; }
+    html body[class*="modulo-"] .floating-sidebar .kq-rail-brand { display: flex; align-items: center; gap: 10px; padding: 2px 4px 14px; margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.1); order: -10; color: #fff; text-decoration: none; justify-content: center; }
+    html body[class*="modulo-"] .floating-sidebar .kq-rail-brand img { width: 40px; height: 40px; border-radius: 11px; background: #fff; padding: 3px; flex: none; }
+    html body[class*="modulo-"] .floating-sidebar .kq-rail-brand span { display: none; font: 800 14.5px/1.15 "Plus Jakarta Sans", "Segoe UI", sans-serif; }
+    html body[class*="modulo-"] .floating-sidebar .kq-rail-brand small { display: block; font-weight: 600; font-size: 11.5px; color: rgba(255,255,255,.6); margin-top: 2px; }
+    html body[class*="modulo-"] .floating-sidebar .kq-rail-cap { display: block; padding: 12px 10px 4px; font: 800 10.5px/1 "Plus Jakarta Sans", "Segoe UI", sans-serif; letter-spacing: .09em; text-transform: uppercase; color: rgba(255,255,255,.45); }
 
     html body[class*="modulo-"] .floating-sidebar :is(button.action-button, a.action-button) {
-        width: 100%; height: 44px; min-height: 44px; padding: 0 13px; gap: 14px;
-        display: flex; flex-direction: row; align-items: center; justify-content: flex-start;
+        width: 100%; height: auto; min-height: 58px; padding: 9px 4px 8px; gap: 5px; flex: none;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
         border-radius: 14px; border: 0; background: transparent; box-shadow: none; filter: none;
-        color: var(--kq-tinta-suave); text-decoration: none; cursor: pointer; flex: none;
+        color: rgba(255,255,255,.76); text-decoration: none; cursor: pointer; transition: background .2s, color .2s;
     }
     html body[class*="modulo-"] .floating-sidebar .action-button .ui-icon { width: 22px; height: 22px; flex: none; stroke-width: 2; }
-    html body[class*="modulo-"] .floating-sidebar .action-button-label {
-        margin: 0; font-size: 13.5px; font-weight: 700; letter-spacing: 0; white-space: nowrap;
-        opacity: 0; transform: translateX(8px); transition: opacity .2s .05s, transform .25s var(--kq-ease) .05s;
-    }
-    html body[class*="modulo-"] .floating-sidebar:hover .action-button-label,
-    html body[class*="modulo-"] .floating-sidebar:focus-within .action-button-label { opacity: 1; transform: none; }
-    html body[class*="modulo-"] .floating-sidebar .action-button-label kbd { font: inherit; font-size: 11px; font-weight: 700; margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(15,26,31,.08); }
+    html body[class*="modulo-"] .floating-sidebar .action-button-label { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0; line-height: 1.15; white-space: normal; opacity: 1; transform: none; }
+    html body[class*="modulo-"] .floating-sidebar .action-button-label kbd { display: none; }
+    html body[class*="modulo-"] .floating-sidebar :is(button.action-button, a.action-button):hover { background: rgba(255,255,255,.1); color: #fff; transform: none; }
+    html body[class*="modulo-"] .floating-sidebar :is(button.action-button, a.action-button):focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 
-    html body[class*="modulo-"] .floating-sidebar :is(button.action-button, a.action-button):hover {
-        background: color-mix(in oklab, var(--primary-color) 11%, transparent); color: var(--primary-color); transform: none;
+    html body[class*="modulo-"] .floating-sidebar button.action-button[data-kq="guardar"] {
+        color: #fff; margin: 4px 0 6px;
+        background: linear-gradient(135deg, color-mix(in oklab, var(--primary-color) 70%, white), var(--primary-color));
+        box-shadow: 0 10px 22px -8px color-mix(in oklab, var(--primary-color) 80%, black);
     }
-    /* Guardar: la acción principal, con el color del módulo */
-    html body[class*="modulo-"] .floating-sidebar button.action-button.success {
-        order: -2; color: #fff; margin-bottom: 4px;
-        background: linear-gradient(135deg, var(--primary-color), color-mix(in oklab, var(--primary-color) 70%, #0b1417));
-        box-shadow: 0 8px 18px -6px color-mix(in oklab, var(--primary-color) 70%, transparent);
-    }
-    html body[class*="modulo-"] .floating-sidebar button.action-button.success:hover { color: #fff; background: linear-gradient(135deg, var(--primary-color), color-mix(in oklab, var(--primary-color) 70%, #0b1417)); filter: brightness(1.08); transform: translateY(-1px); }
-    html body[class*="modulo-"] .floating-sidebar .action-button.info { order: -1; color: var(--kq-tinta-suave); }
-    html body[class*="modulo-"] .floating-sidebar .action-button.info:hover { color: var(--primary-color); }
-    html body[class*="modulo-"] .floating-sidebar #checkPatientBtn { order: 1; }
-    html body[class*="modulo-"] .floating-sidebar #loadFileBtn { order: 2; }
-    html body[class*="modulo-"] .floating-sidebar button.action-button.neutral { order: 3; }
-    html body[class*="modulo-"] .floating-sidebar .kq-rail-sep { order: 4; height: 1px; margin: 6px 10px; background: color-mix(in oklab, var(--primary-color) 20%, #dfe6ea); flex: none; }
-    html body[class*="modulo-"] .floating-sidebar .kq-nav { order: 5; }
-    html body[class*="modulo-"] .floating-sidebar a.action-button.warning { color: var(--kq-tinta-suave); }
-    html body[class*="modulo-"] .floating-sidebar button.action-button.neutral:hover { color: #b42318; background: #FDECEA; }
-}
-@media (min-width: 769px) and (max-width: 1440px) {
-    :is(.modulo-deportivo, .modulo-pelvico) .container { padding-right: 96px; }
+    html body[class*="modulo-"] .floating-sidebar button.action-button[data-kq="guardar"]:hover { filter: brightness(1.1); background: linear-gradient(135deg, color-mix(in oklab, var(--primary-color) 70%, white), var(--primary-color)); }
+    html body[class*="modulo-"] .floating-sidebar button.action-button[data-kq="limpiar"]:hover { background: rgba(255,120,110,.18); color: #ffc1ba; }
+
+    html body[class*="modulo-"] .floating-sidebar [data-kq="inicio"] { order: 1; }
+    html body[class*="modulo-"] .floating-sidebar [data-kq="pacientes"] { order: 2; }
+    html body[class*="modulo-"] .floating-sidebar [data-kq="ir"] { order: 3; }
+    html body[class*="modulo-"] .floating-sidebar .kq-rail-cap { order: 10; }
+    html body[class*="modulo-"] .floating-sidebar [data-kq="guardar"] { order: 11; }
+    html body[class*="modulo-"] .floating-sidebar [data-kq="pdf"] { order: 12; }
+    html body[class*="modulo-"] .floating-sidebar [data-kq="buscar"] { order: 13; }
+    html body[class*="modulo-"] .floating-sidebar [data-kq="cargar"] { order: 14; }
+    html body[class*="modulo-"] .floating-sidebar [data-kq="limpiar"] { order: 15; }
+    html body[class*="modulo-"] .floating-sidebar .kq-rail-cap.nav { order: 0; }
+    html body[class*="modulo-"] .floating-sidebar .kq-rail-sep { display: none; }
+    html body[class*="modulo-"] .floating-sidebar button.action-button[data-kq="mas"] { display: none; }
+    html body[class*="modulo-"] .kq-estado { left: calc(50% + 42px); }
 }
 
-/* Celular: dock inferior de vidrio, con los mismos colores */
-@media (max-width: 768px) {
-    html body[class*="modulo-"] .floating-sidebar {
-        left: 10px; right: 10px; bottom: 10px; top: auto; transform: none; width: auto; padding: 6px; gap: 2px;
-        flex-direction: row; justify-content: space-between; border-radius: 22px; overflow: hidden;
-        background: rgba(255,255,255,.86); -webkit-backdrop-filter: saturate(170%) blur(16px); backdrop-filter: saturate(170%) blur(16px);
-        border: 1px solid color-mix(in oklab, var(--primary-color) 22%, white);
-        box-shadow: 0 14px 36px -10px color-mix(in oklab, var(--primary-color) 50%, transparent);
-    }
+@media (min-width: 769px) and (max-width: 1100px) {
+    html body[class*="modulo-"] .floating-sidebar .kq-rail-cap { font-size: 0; height: 1px; padding: 0; margin: 8px 12px; background: rgba(255,255,255,.14); }
+}
+/* Escritorio ancho: la barra se abre con etiquetas al lado de los íconos */
+@media (min-width: 1101px) {
+    :is(.modulo-deportivo, .modulo-pelvico) { padding-left: 248px; }
+    html body[class*="modulo-"] .floating-sidebar { width: 248px; padding: 18px 14px 18px; }
+    html body[class*="modulo-"] .floating-sidebar .kq-rail-brand { justify-content: flex-start; padding: 2px 6px 16px; }
+    html body[class*="modulo-"] .floating-sidebar .kq-rail-brand span { display: block; }
     html body[class*="modulo-"] .floating-sidebar :is(button.action-button, a.action-button) {
-        flex: 1 1 0; min-width: 0; height: 54px; padding: 0; gap: 3px; border-radius: 16px; border: 0;
-        display: flex; flex-direction: column; align-items: center; justify-content: center;
-        background: transparent; color: var(--kq-tinta-suave); box-shadow: none;
+        flex-direction: row; justify-content: flex-start; text-align: left; min-height: 46px; height: 46px; padding: 0 14px; gap: 14px;
     }
-    html body[class*="modulo-"] .floating-sidebar .action-button-label { font-size: 11px; font-weight: 700; margin: 0; letter-spacing: 0; opacity: 1; transform: none; }
-    html body[class*="modulo-"] .floating-sidebar button.action-button.success {
-        color: #fff; background: linear-gradient(135deg, var(--primary-color), color-mix(in oklab, var(--primary-color) 70%, #0b1417));
+    html body[class*="modulo-"] .floating-sidebar .action-button-label { font-size: 14px; white-space: nowrap; }
+    html body[class*="modulo-"] .floating-sidebar .action-button-label kbd { display: inline-block; font: inherit; font-size: 11px; font-weight: 700; margin-left: 8px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.14); color: rgba(255,255,255,.8); }
+    html body[class*="modulo-"] .floating-sidebar .kq-rail-cap { padding: 16px 12px 6px; }
+    html body[class*="modulo-"] .kq-estado { left: calc(50% + 124px); }
+}
+@media (min-width: 769px) and (max-width: 1440px) { :is(.modulo-deportivo, .modulo-pelvico) .container { padding-right: 24px; } }
+
+/* Celular: barra inferior pegada al borde (estilo app), con "Más" para lo secundario */
+@media (max-width: 768px) {
+    :is(.modulo-deportivo, .modulo-pelvico) .container { padding-bottom: 130px; }
+    html body[class*="modulo-"] .floating-sidebar {
+        left: 0; right: 0; bottom: 0; top: auto; transform: none; width: auto; max-height: none; overflow: visible;
+        display: flex; flex-direction: row; align-items: stretch; justify-content: space-around; gap: 0;
+        padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); border-radius: 0; z-index: 1000;
+        background: rgba(255,255,255,.96); -webkit-backdrop-filter: saturate(170%) blur(16px); backdrop-filter: saturate(170%) blur(16px);
+        border: 0; border-top: 1px solid color-mix(in oklab, var(--primary-color) 18%, #dfe6ea); box-shadow: 0 -8px 24px -14px rgba(15,26,31,.3);
     }
-    html body[class*="modulo-"] .floating-sidebar :is(.kq-nav:not([href*="bienvenida"]), .kq-rail-sep) { display: none; }
+    html body[class*="modulo-"] .floating-sidebar :is(.kq-rail-brand, .kq-rail-cap, .kq-rail-sep) { display: none; }
+    html body[class*="modulo-"] .floating-sidebar [data-kq="pacientes"],
+    html body[class*="modulo-"] .floating-sidebar [data-kq="pdf"],
+    html body[class*="modulo-"] .floating-sidebar [data-kq="inicio"],
+    html body[class*="modulo-"] .floating-sidebar [data-kq="guardar"],
+    html body[class*="modulo-"] .floating-sidebar button.action-button[data-kq="mas"] { display: flex; }
+    html body[class*="modulo-"] .floating-sidebar :is([data-kq="buscar"], [data-kq="cargar"], [data-kq="limpiar"], [data-kq="ir"]) { display: none; }
+    html body[class*="modulo-"] .floating-sidebar :is(button.action-button, a.action-button) {
+        flex: 1 1 0; min-width: 0; height: 54px; min-height: 54px; padding: 0; gap: 3px; border-radius: 14px; border: 0;
+        flex-direction: column; align-items: center; justify-content: center; background: transparent; color: #5F6F77; box-shadow: none; position: relative;
+    }
+    html body[class*="modulo-"] .floating-sidebar .action-button .ui-icon { width: 25px; height: 25px; stroke-width: 1.9; }
+    html body[class*="modulo-"] .floating-sidebar .action-button-label { font-size: 10.5px; font-weight: 700; margin: 0; letter-spacing: 0; opacity: 1; transform: none; line-height: 1; }
+    html body[class*="modulo-"] .floating-sidebar .action-button-label kbd { display: none; }
+    html body[class*="modulo-"] .floating-sidebar [data-kq="inicio"] { order: 1; }
+    html body[class*="modulo-"] .floating-sidebar [data-kq="pacientes"] { order: 2; }
+    html body[class*="modulo-"] .floating-sidebar button.action-button[data-kq="guardar"] { order: 3; color: var(--primary-color); background: transparent; box-shadow: none; margin: 0; }
+    html body[class*="modulo-"] .floating-sidebar [data-kq="guardar"] .ui-icon { background: var(--primary-color); color: #fff; stroke: #fff; width: 38px; height: 30px; padding: 5px 9px; border-radius: 11px; box-sizing: border-box; }
+    html body[class*="modulo-"] .floating-sidebar [data-kq="pdf"] { order: 4; }
+    html body[class*="modulo-"] .floating-sidebar [data-kq="mas"] { order: 5; }
+    html body[class*="modulo-"] .floating-sidebar :is(button.action-button, a.action-button):active { background: color-mix(in oklab, var(--primary-color) 12%, transparent); }
+    html body[class*="modulo-"] .kq-estado { bottom: 84px; }
+
+    html body[class*="modulo-"] .kq-mas-fondo { position: fixed; inset: 0; z-index: 1001; background: rgba(11,20,23,.35); }
+    html body[class*="modulo-"] .kq-mas-fondo.abierto { display: block; }
+    html body[class*="modulo-"] .kq-mas { position: fixed; z-index: 1002; left: 10px; right: 10px; bottom: calc(76px + env(safe-area-inset-bottom)); flex-direction: column; gap: 2px; padding: 8px; border-radius: 18px; background: #fff; box-shadow: 0 18px 40px -10px rgba(15,26,31,.45); border: 1px solid #e3e9ec; }
+    html body[class*="modulo-"] .kq-mas.abierto { display: flex; }
+    html body[class*="modulo-"] .kq-mas button { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; font: 700 15px "Plus Jakarta Sans", "Segoe UI", sans-serif; color: #1c2a30; text-align: left; }
+    html body[class*="modulo-"] .kq-mas button:active { background: color-mix(in oklab, var(--primary-color) 12%, transparent); }
+    html body[class*="modulo-"] .kq-mas button svg { width: 22px; height: 22px; color: var(--primary-color); flex: none; }
+    html body[class*="modulo-"] .kq-mas button.peligro { color: #b42318; }
+    html body[class*="modulo-"] .kq-mas button.peligro svg { color: #b42318; }
 }
 @media (prefers-reduced-motion: reduce) {
-    html body[class*="modulo-"] .floating-sidebar, html body[class*="modulo-"] .floating-sidebar .action-button-label { transition: none; }
+    html body[class*="modulo-"] .floating-sidebar :is(button.action-button, a.action-button) { transition: none; }
 }
 
 .kq-paleta input:focus-visible { outline: none; box-shadow: none; }
@@ -252,9 +295,47 @@ html[data-temporada]:not(.tmp-off) .kq-paleta li[aria-selected="true"], html[dat
 html[data-temporada]:not(.tmp-off) .kq-estado { border-color: color-mix(in srgb, var(--tmp-a) 40%, white); }
 html[data-temporada]:not(.tmp-off) body[class*="modulo-"] .header { box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--tmp-a) 60%, transparent), inset 0 -3px 0 var(--tmp-a); }
 @media (min-width: 769px) {
-    html[data-temporada]:not(.tmp-off) body[class*="modulo-"] .floating-sidebar { border-color: color-mix(in srgb, var(--tmp-a) 45%, white); }
-    html[data-temporada]:not(.tmp-off) body[class*="modulo-"] .floating-sidebar::before {
-        content: var(--tmp-e1); order: -3; flex: none; display: grid; place-items: center; height: 26px; font-size: 18px;
-        margin: -2px -8px 6px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tmp-a) 22%, white) 0 9px, color-mix(in srgb, var(--tmp-b) 22%, white) 9px 18px);
+    html[data-temporada]:not(.tmp-off) body[class*="modulo-"] .floating-sidebar { border-right: 3px solid transparent; border-image: linear-gradient(180deg, var(--tmp-a), var(--tmp-b), var(--tmp-a)) 1; }
+    html[data-temporada]:not(.tmp-off) body[class*="modulo-"] .floating-sidebar .kq-rail-cap.nav::after { content: " " var(--tmp-e1); }
+}
+@media (max-width: 768px) {
+    html[data-temporada]:not(.tmp-off) body[class*="modulo-"] .floating-sidebar { border-top: 3px solid transparent; border-image: linear-gradient(90deg, var(--tmp-a), var(--tmp-b), var(--tmp-a)) 1; }
+}
+
+
+/* =========================================================================
+   Celular y tablet: barra inferior tipo app en Inicio / Pacientes / Accesos
+   y encabezados ordenados (sin botones cortados ni textos partidos).
+   ========================================================================= */
+.kq-tabs { display: none; }
+@media (max-width: 768px) {
+    .kq-tabs {
+        display: flex; position: fixed; z-index: 1000; left: 0; right: 0; bottom: 0; justify-content: space-around;
+        padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.96);
+        -webkit-backdrop-filter: saturate(170%) blur(16px); backdrop-filter: saturate(170%) blur(16px);
+        border-top: 1px solid #dfe6ea; box-shadow: 0 -8px 24px -14px rgba(15,26,31,.3);
     }
+    .kq-tabs button { flex: 1 1 0; min-width: 0; min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: transparent; border-radius: 14px; color: #5F6F77; font: 700 10.5px/1 "Plus Jakarta Sans", "Segoe UI", sans-serif; cursor: pointer; }
+    .kq-tabs button svg { width: 25px; height: 25px; }
+    .kq-tabs button.activo { color: #087D94; }
+    .kq-tabs button.activo svg { background: #E3F4F8; border-radius: 11px; padding: 3px 9px; width: 42px; height: 28px; box-sizing: border-box; }
+    .kq-tabs button:active { background: #eef4f6; }
+    body.kq-con-tabs { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
+    body.kq-con-tabs .kq-estado { bottom: 84px; }
+
+    /* Encabezado: logo + nombre y un solo botón compacto; la navegación vive abajo */
+    body.kq-con-tabs .topbar-inner { gap: 10px; }
+    body.kq-con-tabs .topbar .tabs, body.kq-con-tabs .topbar .home-link, body.kq-con-tabs .topbar .kq-ir,
+    body.kq-con-tabs .topbar #adminLink, body.kq-con-tabs .topbar .top-actions a.top-btn, body.kq-con-tabs .topbar .user-info { display: none !important; }
+    body.kq-con-tabs .topbar .brand { min-width: 0; flex: 1; }
+    body.kq-con-tabs .topbar .brand small { display: none; }
+    body.kq-con-tabs .topbar .brand span { display: inline !important; font-size: 16px; }
+    body.kq-con-tabs .topbar .user-box, body.kq-con-tabs .topbar .top-actions { margin-left: auto; flex: none; gap: 8px; }
+    body.kq-con-tabs .topbar .logout-btn { font-size: 0; gap: 0; padding: 0; width: 44px; height: 44px; min-height: 44px; justify-content: center; border-radius: 12px; }
+    body.kq-con-tabs .topbar .logout-btn svg { width: 20px; height: 20px; margin: 0; }
+    body.kq-con-tabs .topbar .top-btn { font-size: 13px; padding: 0 14px; min-height: 40px; white-space: nowrap; }
+}
+@media (max-width: 360px) {
+    body.kq-con-tabs .topbar .brand { font-size: 15px; }
+    .kq-tabs button { font-size: 10px; }
 }

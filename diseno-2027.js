@@ -80,6 +80,9 @@
     const ICONOS = {
         buscar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
         pacientes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+        inicio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-6h-6v6H5a2 2 0 0 1-2-2z"/></svg>',
+        analitica: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>',
+        accesos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
         ir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 14 0"/><path d="m13 6 6 6-6 6"/></svg>'
     };
     const enFormulario = () => !!document.getElementById('reportForm');
@@ -224,32 +227,102 @@
         }
     }
 
-    // ---------- 4) Barra lateral de los formularios: acciones + navegación ----------
+    // ---------- 4) Barra lateral de los formularios: fija, con etiquetas; en celular, barra inferior ----------
+    const ico = (svg) => svg.replace('<svg ', '<svg class="ui-icon" ');
     function barraLateral() {
         const rail = document.querySelector('.floating-sidebar');
         if (!rail) return;
-        const acciones = [...rail.children];
-        const sep = document.createElement('div'); sep.className = 'kq-rail-sep'; sep.setAttribute('role', 'separator');
-        const pac = document.createElement('a');
+        const por = (sel) => rail.querySelector(sel);
+        const marca = (el, k) => { if (el) el.dataset.kq = k; return el; };
+        const guardar = marca(por('#saveBtn'), 'guardar');
+        const pdf = marca(por('#printBtn'), 'pdf');
+        const buscar = marca(por('#checkPatientBtn'), 'buscar');
+        const cargar = marca(por('#loadFileBtn'), 'cargar');
+        const limpiar = marca(por('button[type="reset"]'), 'limpiar');
+        const inicio = marca([...rail.querySelectorAll('a')].find(a => /bienvenida/.test(a.getAttribute('href') || '')), 'inicio');
+        if (inicio) {
+            inicio.classList.add('kq-nav');
+            inicio.addEventListener('click', e => { e.preventDefault(); salirSeguro('bienvenida.html'); });
+        }
+        const modulo = document.body.classList.contains('modulo-pelvico') ? 'Piso pélvico' : 'Fisio deportiva';
+
+        const brand = document.createElement('a');
+        brand.className = 'kq-rail-brand'; brand.href = 'bienvenida.html'; brand.title = 'Ir al inicio';
+        brand.innerHTML = `<img src="kinetiq_logo.png" alt=""><span>Kinetiq Sports<small>${modulo}</small></span>`;
+        brand.addEventListener('click', e => { e.preventDefault(); salirSeguro('bienvenida.html'); });
+
+        const cap = (t, extra) => { const d = document.createElement('div'); d.className = 'kq-rail-cap ' + (extra || ''); d.textContent = t; d.setAttribute('aria-hidden', 'true'); return d; };
+        const pac = marca(document.createElement('a'), 'pacientes');
         pac.className = 'action-button kq-nav'; pac.href = 'ver-reportes.html'; pac.title = 'Pacientes y analítica';
-        pac.innerHTML = `${ICONOS.pacientes.replace('<svg ', '<svg class="ui-icon" ')}<div class="action-button-label">Pacientes</div>`;
+        pac.innerHTML = `${ico(ICONOS.pacientes)}<div class="action-button-label">Pacientes</div>`;
         pac.addEventListener('click', e => { e.preventDefault(); salirSeguro('ver-reportes.html'); });
-        const ir = document.createElement('button');
+        const ir = marca(document.createElement('button'), 'ir');
         ir.type = 'button'; ir.className = 'action-button kq-nav'; ir.title = 'Buscar un paciente o ir a cualquier parte (Ctrl + K)';
-        ir.innerHTML = `${ICONOS.buscar.replace('<svg ', '<svg class="ui-icon" ')}<div class="action-button-label">Ir a… <kbd>Ctrl K</kbd></div>`;
+        ir.innerHTML = `${ico(ICONOS.buscar)}<div class="action-button-label">Ir a… <kbd>Ctrl K</kbd></div>`;
         ir.addEventListener('click', () => window.kqPaleta?.abrir());
-        rail.append(sep, pac, ir);
-        // El botón "Inicio" ya existe: avisa si hay datos sin guardar
-        acciones.filter(a => a.tagName === 'A' && /bienvenida/.test(a.getAttribute('href') || '')).forEach(a => {
-            a.classList.add('kq-nav');
-            a.addEventListener('click', e => { e.preventDefault(); salirSeguro('bienvenida.html'); });
+
+        // Celular: "Más" reúne lo secundario (Buscar paciente, Cargar, Limpiar, Ir a…)
+        const mas = marca(document.createElement('button'), 'mas');
+        mas.type = 'button'; mas.className = 'action-button kq-nav'; mas.setAttribute('aria-haspopup', 'true'); mas.setAttribute('aria-expanded', 'false');
+        mas.innerHTML = `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg><div class="action-button-label">Más</div>`;
+        const fondo = document.createElement('div'); fondo.className = 'kq-mas-fondo';
+        const hoja = document.createElement('div'); hoja.className = 'kq-mas'; hoja.setAttribute('role', 'menu');
+        const cerrarMas = () => { hoja.classList.remove('abierto'); fondo.classList.remove('abierto'); mas.setAttribute('aria-expanded', 'false'); };
+        const item = (orig, texto, svg, clase) => {
+            if (!orig && !svg) return;
+            const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); if (clase) b.className = clase;
+            b.innerHTML = `${svg || (orig.querySelector('svg')?.outerHTML || '')}<span>${texto}</span>`;
+            b.addEventListener('click', () => { cerrarMas(); orig ? orig.click() : window.kqPaleta?.abrir(); });
+            hoja.append(b);
+        };
+        item(buscar, 'Buscar paciente'); item(cargar, 'Cargar valoración'); item(null, 'Ir a… (buscar en todo)', ICONOS.buscar);
+        item(limpiar, 'Limpiar formulario', null, 'peligro');
+        mas.addEventListener('click', () => {
+            const abre = !hoja.classList.contains('abierto');
+            hoja.classList.toggle('abierto', abre); fondo.classList.toggle('abierto', abre); mas.setAttribute('aria-expanded', String(abre));
         });
+        fondo.addEventListener('click', cerrarMas);
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarMas(); });
+
+        rail.append(brand, cap('Navegar', 'nav'), pac, ir, cap('Valoración'), mas);
+        document.body.append(fondo, hoja);
         rail.setAttribute('role', 'toolbar');
         rail.setAttribute('aria-label', 'Acciones y navegación');
     }
 
+    // ---------- 5) Barra inferior tipo app en celular (Inicio, Pacientes, Analítica, Buscar, Accesos) ----------
+    function barraInferior() {
+        if (document.querySelector('.floating-sidebar') || !document.querySelector('.topbar-inner')) return;
+        const archivo = (location.pathname.split('/').pop() || '').toLowerCase();
+        if (/login|demo/.test(archivo)) return;
+        const esAdmin = sessionStorage.getItem('isAdmin') === '1';
+        const nav = document.createElement('nav');
+        nav.className = 'kq-tabs'; nav.setAttribute('aria-label', 'Navegación principal');
+        const boton = (k, texto, svg, accion) => {
+            const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k;
+            b.innerHTML = `${svg.replace('<svg ', '<svg aria-hidden="true" ')}<span>${texto}</span>`;
+            b.addEventListener('click', accion); nav.append(b); return b;
+        };
+        const enPac = archivo === 'ver-reportes.html';
+        const ir = (url) => { if (!/ver-reportes/.test(url) || !enPac) location.href = url; };
+        boton('inicio', 'Inicio', ICONOS.inicio, () => { location.href = 'bienvenida.html'; });
+        boton('pacientes', 'Pacientes', ICONOS.pacientes, () => { enPac ? document.getElementById('tabPacientes')?.click() : ir('ver-reportes.html'); });
+        boton('analitica', 'Analítica', ICONOS.analitica, () => { enPac ? document.getElementById('tabAnalitica')?.click() : ir('ver-reportes.html#analitica'); });
+        boton('buscar', 'Buscar', ICONOS.buscar, () => window.kqPaleta?.abrir());
+        if (esAdmin || archivo === 'admin.html') boton('admin', 'Accesos', ICONOS.accesos, () => { location.href = 'admin.html'; });
+        const marcar = () => {
+            let k = archivo === 'bienvenida.html' ? 'inicio' : archivo === 'admin.html' ? 'admin' : 'pacientes';
+            if (enPac && document.getElementById('tabAnalitica')?.getAttribute('aria-selected') === 'true') k = 'analitica';
+            nav.querySelectorAll('button').forEach(b => { const on = b.dataset.k === k; b.classList.toggle('activo', on); b.toggleAttribute('aria-current', on); });
+        };
+        marcar();
+        if (enPac) document.querySelectorAll('.tabs .tab').forEach(t => t.addEventListener('click', () => setTimeout(marcar, 30)));
+        document.body.append(nav);
+        document.body.classList.add('kq-con-tabs');
+    }
+
     function iniciar() {
-        barraEstado(); numerosInicio(); paleta(); barraLateral();
+        barraEstado(); numerosInicio(); paleta(); barraLateral(); barraInferior();
         if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
     }
 
