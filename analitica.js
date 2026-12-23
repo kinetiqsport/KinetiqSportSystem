@@ -140,7 +140,7 @@
         const delta = document.getElementById('anKpiTotalDelta');
         if (hayAnterior && anterior.length > 0) {
             const pct = Math.round(((filtrado.length - anterior.length) / anterior.length) * 100);
-            delta.textContent = `${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct)}% vs. período anterior (${anterior.length})`;
+            delta.textContent = `${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct)}% vs. período anterior de igual duración (${anterior.length})`;
             delta.className = 'an-kpi-delta ' + (pct >= 0 ? 'up' : 'down');
         } else {
             delta.textContent = hayAnterior ? 'Sin datos del período anterior' : 'Todo el histórico';

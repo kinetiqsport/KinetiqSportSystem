@@ -286,6 +286,7 @@ class ReporteMedico {
                 this.adjuntos = await window.supabaseClient.descargarAdjuntos(this.adjuntos);
                 this.mostrarAdjuntosCargados();
             } catch (e) {
+                this.adjuntosCargaFallo = true;
                 console.error('Error descargando adjuntos:', e);
                 this.showAlert('No se pudieron descargar los adjuntos. Revisa tu conexión y vuelve a abrir la valoración.', 'warning');
             }
@@ -304,7 +305,8 @@ class ReporteMedico {
                     .select('archivo_adjunto, tipo_archivo_adjunto')
                     .eq('id', id)
                     .maybeSingle();
-                if (error || !data?.archivo_adjunto) return;
+                if (error) { this.adjuntosCargaFallo = true; return; }
+                if (!data?.archivo_adjunto) return;
                 let lista = [];
                 try {
                     const parsed = JSON.parse(data.archivo_adjunto);
@@ -316,10 +318,12 @@ class ReporteMedico {
                 }
                 if (!lista.length) return;
                 // Si mientras tanto agregaron archivos nuevos, se conservan
+                this.adjuntosGuardados = lista.map(a => a.path).filter(Boolean);
                 this.adjuntos = [...lista, ...(this.adjuntos || [])];
                 this.mostrarAdjuntosCargados();
                 await this.prepararAdjuntos();
             } catch (e) {
+                this.adjuntosCargaFallo = true;
                 console.error('Error cargando adjuntos de la valoración:', e);
             }
         })();
@@ -330,7 +334,7 @@ class ReporteMedico {
         // Evita avisar "paciente existente" sobre el mismo reporte que se está editando
         if (data && data.cc) document.body.dataset.cedulaCargada = String(data.cc).trim();
         if (data && Object.prototype.hasOwnProperty.call(data, '__reporteId')) {
-            Kinetiq.marcarEdicion(this, data.__reporteId, data.__fechaValoracion, { paciente: `${data.nombre || ''} ${data.apellido || ''}`.trim(), cedula: data.cc });
+            Kinetiq.marcarEdicion(this, data.__reporteId, data.__fechaValoracion, { modificado: data.__modificado, paciente: `${data.nombre || ''} ${data.apellido || ''}`.trim(), cedula: data.cc });
             // Copia de lo que había guardado, para no perder campos antiguos al editar
             this.jsonBase = data.__reporteId ? Object.fromEntries(Object.entries(data).filter(([k]) => !k.startsWith('__'))) : null;
             // Abierta desde Inicio o el buscador: los adjuntos no vienen; traerlos de la base
@@ -443,7 +447,15 @@ class ReporteMedico {
         document.querySelectorAll('.field-missing').forEach(el => el.classList.remove('field-missing'));
     }
 
+    // Si la talla se escribió en metros (1.75 o 1,75) se pasa a centímetros (175)
+    normalizarTalla() {
+        if (!this.tallaInput) return;
+        const v = parseFloat(String(this.tallaInput.value).replace(',', '.'));
+        if (v >= 0.5 && v < 3) this.tallaInput.value = String(Math.round(v * 100));
+    }
+
     validateAll() {
+        this.normalizarTalla();
         this.validateNombre();
         this.validateApellido();
         this.validateCC();
@@ -555,6 +567,7 @@ class ReporteMedico {
                 this.calculateIMC();
                 this.validatePeso();
             });
+            this.tallaInput.addEventListener('change', () => { this.normalizarTalla(); this.validateTalla(); this.calculateIMC(); });
             this.tallaInput.addEventListener('input', () => {
                 this.restrictToNumbers(this.tallaInput, true);
                 this.calculateIMC();
@@ -664,7 +677,8 @@ class ReporteMedico {
 
     calculateIMC() {
         const peso = parseFloat(this.pesoInput.value) || 0;
-        const talla = parseFloat(this.tallaInput.value) || 0;
+        let talla = parseFloat(this.tallaInput?.value) || 0;
+        if (talla > 0 && talla < 3) talla = talla * 100; // escrita en metros (1.75)
 
         if (peso > 0 && talla > 0) {
             const talla_m = talla / 100;
@@ -682,7 +696,7 @@ class ReporteMedico {
         
         if (allowDecimals) {
             // Permitir números y un solo punto decimal
-            value = value.replace(/[^\d.]/g, '');
+            value = value.replace(/,/g, '.').replace(/[^\d.]/g, ''); // 70,5 → 70.5
             // Asegurar solo un punto decimal
             const parts = value.split('.');
             if (parts.length > 2) {
@@ -726,10 +740,10 @@ class ReporteMedico {
         const value = input.value.trim();
         
         // Permitir solo letras, espacios, tildes y ñ
-        const regex = /^[a-záéíóúñA-ZÁÉÍÓÚÑ\s]*$/;
+        const regex = /^[\p{L}\p{M}\s'’.\-]*$/u;
         
         if (value && !regex.test(value)) {
-            this.showFieldError(input, 'Solo se permiten letras');
+            this.showFieldError(input, 'Solo letras, espacios, guion o apóstrofe');
             return false;
         }
         
@@ -741,10 +755,10 @@ class ReporteMedico {
         const input = document.getElementById('apellido');
         const value = input.value.trim();
         
-        const regex = /^[a-záéíóúñA-ZÁÉÍÓÚÑ\s]*$/;
+        const regex = /^[\p{L}\p{M}\s'’.\-]*$/u;
         
         if (value && !regex.test(value)) {
-            this.showFieldError(input, 'Solo se permiten letras');
+            this.showFieldError(input, 'Solo letras, espacios, guion o apóstrofe');
             return false;
         }
         
@@ -961,7 +975,7 @@ class ReporteMedico {
             if (!ref?.cc || !window.supabaseClient?.supabase) return null;
             const reporte = await window.supabaseClient.getReporteByCedulaTipo(ref.cc, ref.tipo || 'pisada');
             return reporte?.reporte_json
-                ? { ...reporte.reporte_json, __reporteId: reporte.id, __fechaValoracion: Kinetiq.fechaValoracion(reporte) }
+                ? { ...reporte.reporte_json, __reporteId: reporte.id, __fechaValoracion: Kinetiq.fechaValoracion(reporte), __modificado: reporte.fecha_modificacion || null }
                 : null;
         } catch (e) {
             console.warn('No se pudo cargar el reporte referenciado desde la base de datos:', e);
@@ -1358,6 +1372,14 @@ class ReporteMedico {
             }
 
             Kinetiq.verificarCedulaAntesDeGuardar(this);
+        // Esperar a que terminen de cargar los adjuntos de la valoración abierta
+        await (this._adjuntosListos || Promise.resolve());
+        if (this.reporteId && this.adjuntosCargaFallo && (this.adjuntos || []).length > 0) {
+            throw new Error('No se pudieron cargar los adjuntos que ya tenía esta valoración. Guardar ahora los reemplazaría. Vuelve a abrir la valoración e intenta de nuevo.');
+        }
+        if (this.reporteId && !(await Kinetiq.verificarConcurrencia(this))) {
+            throw new Error('Guardado cancelado: la valoración cambió mientras la tenías abierta.');
+        }
             const reporteData = this.collectFormData();
 
             const currentUser = await window.supabaseClient.getCurrentUser();
@@ -1404,6 +1426,7 @@ class ReporteMedico {
                 }
             }
             this.adjuntosEliminadosFlag = false;
+            if (this.reporteId) { await Kinetiq.anotarModificacion(this); await Kinetiq.limpiarAdjuntosQuitados(this); }
 
         } catch (error) {
             console.error('Error guardando en DB:', error);

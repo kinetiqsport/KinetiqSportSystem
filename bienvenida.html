@@ -309,8 +309,8 @@
         }
     </style>
     <script src="env-config.js"></script>
-    <script src="supabase-config.js?v=20261218_neon1"></script>
-    <script src="kinetiq-common.js?v=20261128_v15"></script>
+    <script src="supabase-config.js?v=20261223_f2"></script>
+    <script src="kinetiq-common.js?v=20261223_f2"></script>
     <script src="auth-guard.js?v=20261023_v5"></script>
     <meta name="theme-color" content="#087D94">
     <link rel="manifest" href="manifest.webmanifest">
@@ -527,7 +527,15 @@
                     </span>
                     <span class="recent-tag ${pelvic ? 'pelvic' : ''}">${pelvic ? 'Piso pélvico' : 'Fisio deportiva'}</span>
                 `;
-                item.addEventListener('click', () => Kinetiq.abrirValoracion(r));
+                item.addEventListener('click', async () => {
+                    // La lista de Inicio es liviana: el contenido completo se pide solo al abrir
+                    let completo = r;
+                    if (!r.reporte_json && window.supabaseClient?.getReporteById) {
+                        item.disabled = true;
+                        try { completo = (await window.supabaseClient.getReporteById(r.id)) || r; } catch (e) { item.disabled = false; return; }
+                    }
+                    Kinetiq.abrirValoracion(completo);
+                });
                 cont.appendChild(item);
             });
         }
@@ -540,7 +548,7 @@
         async function preloadReportesData() {
             // Usar la caché de la pestaña si existe para pintar al instante
             try {
-                const cached = JSON.parse(sessionStorage.getItem('preloadedReportes') || 'null');
+                const cached = JSON.parse(sessionStorage.getItem('resumenInicio') || 'null');
                 if (cached && Array.isArray(cached.data)) mostrar(cached.data);
             } catch (e) {}
 
@@ -550,7 +558,7 @@
                 attempts++;
             }
             if (!window.supabaseClient || !window.supabaseClient.supabase) {
-                if (!sessionStorage.getItem('preloadedReportes')) {
+                if (!sessionStorage.getItem('resumenInicio')) {
                     document.getElementById('recentList').innerHTML = '<div class="recent-empty">No se pudo conectar con la base de datos.</div>';
                 }
                 return;
@@ -558,10 +566,12 @@
 
             try {
                 // Precargar lista de reportes (sin archivo_adjunto) y guardarla en la caché de la pestaña
-                const data = await window.supabaseClient.getAllReportes();
+                const data = await (window.supabaseClient.getResumenReportes
+                    ? window.supabaseClient.getResumenReportes()
+                    : window.supabaseClient.getAllReportes());
                 mostrar(data || []);
                 try {
-                    sessionStorage.setItem('preloadedReportes', JSON.stringify({ data, timestamp: Date.now() }));
+                    sessionStorage.setItem('resumenInicio', JSON.stringify({ data, timestamp: Date.now() }));
                 } catch (quotaErr) {}
             } catch (error) {
                 document.getElementById('recentList').innerHTML = '<div class="recent-empty">No se pudieron cargar los pacientes recientes.</div>';

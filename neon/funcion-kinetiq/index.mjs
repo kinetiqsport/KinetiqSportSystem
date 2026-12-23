@@ -81,7 +81,7 @@ async function usuarioDelToken(request) {
     const ahora = Math.floor(Date.now() / 1000);
     if (!payload.exp || payload.exp < ahora - 30) return null;
     const issuer = new URL(process.env.NEON_AUTH_BASE_URL).origin;
-    if (payload.iss && new URL(payload.iss).origin !== issuer) return null;
+    if (!payload.iss || new URL(payload.iss).origin !== issuer) return null; // el emisor es obligatorio
     return payload.sub || null;
   } catch {
     return null;

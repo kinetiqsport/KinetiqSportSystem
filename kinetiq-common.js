@@ -292,7 +292,7 @@
         const campo = parseInt(j.escalaDolor, 10);
         if (campo >= 0 && campo <= 10 && String(j.escalaDolor).trim() !== '') return campo;
         const texto = `${j.refiereDolor || ''} ${j.motivoConsulta || ''} ${j.localizacionDolor || ''}`;
-        const m = texto.match(/(?:^|[^\d])(10|[0-9])\s*\/\s*10\b/);
+        const m = texto.match(/(?:^|[^\d\/])(10|[0-9])\s*\/\s*10\b(?!\s*\/\s*\d)/);
         return m ? parseInt(m[1], 10) : null;
     }
 
@@ -890,7 +890,8 @@
             ...(r.reporte_json || {}),
             ...(extra || {}),
             __reporteId: r.id ?? null,
-            __fechaValoracion: fechaValoracion(r)
+            __fechaValoracion: fechaValoracion(r),
+            __modificado: r.fecha_modificacion || null
         }));
         window.location.href = PAGINA_MODULO[modulo] || 'index.html';
     }
@@ -898,6 +899,9 @@
     // Marca en el formulario qué valoración se está editando (o si al guardar se crea una nueva)
     function marcarEdicion(reporte, id, fecha, info) {
         if (!reporte) return;
+        reporte.modificadoBase = (info && info.modificado) || null;
+        reporte.adjuntosGuardados = [];
+        reporte.adjuntosCargaFallo = false;
         reporte.reporteId = id || null;
         reporte.fechaValoracionBase = fecha || null;
         reporte.pacienteBase = (info && info.paciente) || '';
@@ -914,6 +918,9 @@
         reporte.cedulaBase = null;
         reporte.pacienteBase = '';
         reporte.jsonBase = null;
+        reporte.modificadoBase = null;
+        reporte.adjuntosGuardados = [];
+        reporte.adjuntosCargaFallo = false;
         // Los adjuntos eran de la otra valoración: no se copian
         if (Array.isArray(reporte.adjuntos) && reporte.adjuntos.length) reporte.adjuntos = [];
         reporte.mostrarAdjuntosCargados?.();
@@ -932,6 +939,36 @@
         if (esCorreccion) { reporte.cedulaBase = actual; return; }
         soltarEdicion(reporte);
         pintarAvisoEdicion(reporte, true);
+    }
+
+    // Antes de actualizar una valoración: ¿alguien más la guardó mientras la tenías abierta?
+    // Devuelve false si la persona decide NO sobrescribir.
+    async function verificarConcurrencia(reporte) {
+        if (!reporte?.reporteId || !reporte.modificadoBase) return true;
+        try {
+            const { data } = await window.supabaseClient.supabase.from('reportes')
+                .select('fecha_modificacion, modificado_por').eq('id', reporte.reporteId).maybeSingle();
+            if (!data?.fecha_modificacion) return true;
+            if (new Date(data.fecha_modificacion).getTime() === new Date(reporte.modificadoBase).getTime()) return true;
+            const cuando = new Date(data.fecha_modificacion).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
+            return window.confirm(`Esta valoración fue modificada por ${data.modificado_por || 'otra persona'} el ${cuando}, después de que tú la abrieras.\n\n` +
+                `ACEPTAR: guardar de todos modos (se sobrescriben sus cambios).\nCANCELAR: no guardar; vuelve a abrir la valoración para ver lo último.`);
+        } catch (e) { return true; /* si no se puede comprobar, no se bloquea el guardado */ }
+    }
+    async function anotarModificacion(reporte) {
+        try {
+            const { data } = await window.supabaseClient.supabase.from('reportes').select('fecha_modificacion').eq('id', reporte.reporteId).maybeSingle();
+            if (data?.fecha_modificacion) reporte.modificadoBase = data.fecha_modificacion;
+        } catch (e) { /* no crítico */ }
+    }
+    // Borra del almacenamiento los adjuntos que se quitaron de la valoración (después de guardar)
+    async function limpiarAdjuntosQuitados(reporte) {
+        const vigentes = new Set((reporte.adjuntos || []).map(a => a.path).filter(Boolean));
+        const quitados = (reporte.adjuntosGuardados || []).filter(p => !vigentes.has(p));
+        for (const path of quitados) {
+            try { await window.supabaseClient.llamarFuncion('borrar', { path }); } catch (e) { console.warn('No se pudo borrar el adjunto huérfano', path, e); }
+        }
+        reporte.adjuntosGuardados = [...vigentes];
     }
 
     // true si hay algo escrito en el formulario
@@ -1145,6 +1182,9 @@
         marcarEdicion,
         soltarEdicion,
         verificarCedulaAntesDeGuardar,
+        verificarConcurrencia,
+        anotarModificacion,
+        limpiarAdjuntosQuitados,
         confirmarLimpiar,
         botonesValoraciones,
         initBorrador,

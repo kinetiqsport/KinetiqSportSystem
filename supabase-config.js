@@ -278,6 +278,24 @@ class SupabaseClient {
         }
     }
 
+    // Versión liviana para Inicio: sin reporte_json (lo más pesado). Solo lo necesario para contar y listar.
+    async getResumenReportes() {
+        const PAGE_SIZE = 1000;
+        const todos = [];
+        for (let from = 0; ; from += PAGE_SIZE) {
+            const { data, error } = await this.supabase
+                .from('reportes')
+                .select('id, cedula, nombre, apellido, tipo_reporte, fecha_creacion, fecha_modificacion')
+                .order('fecha_modificacion', { ascending: false })
+                .order('id', { ascending: true })
+                .range(from, from + PAGE_SIZE - 1);
+            if (error) throw error;
+            todos.push(...(data || []));
+            if (!data || data.length < PAGE_SIZE) break;
+        }
+        return todos;
+    }
+
     async getReporteById(id) {
         try {
             const { data, error } = await this.supabase
