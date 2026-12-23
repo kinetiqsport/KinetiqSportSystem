@@ -330,9 +330,14 @@ class ReporteMedico {
         // Evita avisar "paciente existente" sobre el mismo reporte que se está editando
         if (data && data.cc) document.body.dataset.cedulaCargada = String(data.cc).trim();
         if (data && Object.prototype.hasOwnProperty.call(data, '__reporteId')) {
-            Kinetiq.marcarEdicion(this, data.__reporteId, data.__fechaValoracion);
+            Kinetiq.marcarEdicion(this, data.__reporteId, data.__fechaValoracion, { paciente: `${data.nombre || ''} ${data.apellido || ''}`.trim(), cedula: data.cc });
+            // Copia de lo que había guardado, para no perder campos antiguos al editar
+            this.jsonBase = data.__reporteId ? Object.fromEntries(Object.entries(data).filter(([k]) => !k.startsWith('__'))) : null;
             // Abierta desde Inicio o el buscador: los adjuntos no vienen; traerlos de la base
             if (data.__reporteId && !(this.adjuntos && this.adjuntos.length)) this.cargarAdjuntosDeReporte(data.__reporteId);
+        } else if (this.reporteId) {
+            // Se cargó un archivo sin identificador mientras se editaba otra valoración: no pisarla
+            Kinetiq.soltarEdicion(this);
         }
         Object.keys(data).forEach(key => {
             if (key === 'saltos' || key === 'unipodal') return;
@@ -629,6 +634,7 @@ class ReporteMedico {
             cleanBtns.forEach(btn => {
                 btn.addEventListener('click', (e) => {
                     e.preventDefault();
+                    if (!Kinetiq.confirmarLimpiar()) return;
                     // Limpiar el formulario
                     if (this.form) {
                         this.form.reset();
@@ -1084,11 +1090,15 @@ class ReporteMedico {
     }
 
     mostrarAdjuntosCargados() {
+        const info = document.getElementById('adjuntoInfo');
         if (this.adjuntos && this.adjuntos.length > 0) {
             const nombres = this.adjuntos.map(r => r.nombre).join(', ');
             document.getElementById('adjuntoNombre').textContent = nombres;
-            document.getElementById('adjuntoInfo').style.display = 'block';
-        } else {
+            if (info) info.style.display = 'block';
+        } else if (info) {
+            info.style.display = 'none';
+            const n = document.getElementById('adjuntoNombre');
+            if (n) n.textContent = '';
         }
     }
 
@@ -1111,58 +1121,43 @@ class ReporteMedico {
 
     handlePdfImagenSelect(event) {
         const files = Array.from(event.target.files || []);
-        if (files.length === 0) {
-            // Limpiar si se deselecciona
-            this.adjuntos = [];
-            document.getElementById('adjuntoInfo').style.display = 'none';
-            return;
-        }
+        // Si se cancela la selección, los adjuntos que ya estaban se conservan
+        if (files.length === 0) return;
 
         const maxSize = Kinetiq.MAX_ADJUNTO_MB * 1024 * 1024;
         const tiposValidos = ['application/pdf', 'image/jpeg', 'image/png', 'image/gif'];
 
         const lecturas = files.map(file => new Promise((resolve, reject) => {
             if (file.size > maxSize) {
-                reject(new Error(`El archivo ${file.name} supera ${Kinetiq.MAX_ADJUNTO_MB}MB`));
+                reject(new Error(`${file.name} supera ${Kinetiq.MAX_ADJUNTO_MB} MB`));
                 return;
             }
             if (!tiposValidos.includes(file.type)) {
-                reject(new Error(`Tipo no permitido en ${file.name}`));
+                reject(new Error(`${file.name} no es PDF ni imagen (JPG, PNG o GIF)`));
                 return;
             }
-
             const reader = new FileReader();
-            reader.onload = (e) => {
-                resolve({
-                    nombre: file.name,
-                    tipo: file.type,
-                    data: e.target.result // Base64
-                });
-            };
+            reader.onload = (e) => resolve({ nombre: file.name, tipo: file.type, data: e.target.result });
             reader.onerror = () => reject(new Error(`No se pudo leer ${file.name}`));
             reader.readAsDataURL(file);
         }));
 
-        Promise.all(lecturas)
-            .then(resultados => {
-                // Agregar nuevos archivos a los existentes en lugar de reemplazar
-                this.adjuntos = [...this.adjuntos, ...resultados];
-                this.adjuntosEliminadosFlag = false; // Reset flag al cargar nuevos archivos
-
-                // Mostrar info de los archivos
-                const nombres = this.adjuntos.map(r => r.nombre).join(', ');
-                document.getElementById('adjuntoNombre').textContent = nombres;
-                document.getElementById('adjuntoInfo').style.display = 'block';
-
-                this.showAlert(`✓ ${resultados.length} archivo(s) agregado(s). Total: ${this.adjuntos.length} archivo(s)`, 'success');
-            })
-            .catch(error => {
-                console.error('Error al procesar archivos:', error);
-                this.showAlert('Error al procesar adjuntos: ' + error.message, 'error');
-                event.target.value = '';
-                this.adjuntos = [];
-                document.getElementById('adjuntoInfo').style.display = 'none';
-            });
+        // Un archivo malo no debe borrar los demás ni los que ya estaban agregados
+        Promise.allSettled(lecturas).then(resultados => {
+            const buenos = resultados.filter(r => r.status === 'fulfilled').map(r => r.value);
+            const malos = resultados.filter(r => r.status === 'rejected').map(r => r.reason?.message || 'archivo no válido');
+            event.target.value = '';
+            if (buenos.length) {
+                this.adjuntos = [...(this.adjuntos || []), ...buenos];
+                this.adjuntosEliminadosFlag = false;
+                this.mostrarAdjuntosCargados();
+            }
+            if (malos.length) {
+                this.showAlert(`No se agregó: ${malos.join('; ')}.${buenos.length ? ` Sí se agregaron ${buenos.length}.` : ''}`, 'error');
+            } else {
+                this.showAlert(`✓ ${buenos.length} archivo(s) agregado(s). Total: ${this.adjuntos.length}`, 'success');
+            }
+        });
     }
 
     async saveReportToDB() {
@@ -1362,6 +1357,7 @@ class ReporteMedico {
                 throw new Error('La cédula es obligatoria para guardar el reporte.');
             }
 
+            Kinetiq.verificarCedulaAntesDeGuardar(this);
             const reporteData = this.collectFormData();
 
             const currentUser = await window.supabaseClient.getCurrentUser();
@@ -1378,7 +1374,7 @@ class ReporteMedico {
                 user_id: userId || null,
                 modificado_por: userEmail,
                 tipo_reporte: 'pisada',
-                reporte_json: { ...reporteData, atendidoPor: atendidoPor, atendido_por: atendidoPor, modificado_por: userEmail },
+                reporte_json: { ...(this.reporteId && this.jsonBase ? this.jsonBase : {}), ...reporteData, atendidoPor: atendidoPor, atendido_por: atendidoPor, modificado_por: userEmail },
                 fecha_modificacion: new Date().toISOString()
             };
 
@@ -1394,6 +1390,7 @@ class ReporteMedico {
             // Con historial: si se abrió una valoración se actualiza esa; si no, se crea una nueva
             // (aunque el paciente ya exista) y las anteriores se conservan.
             if (this.reporteId) {
+                delete dataToSave.user_id; // quien creó la valoración no cambia al editarla
                 await window.supabaseClient.updateReporteById(this.reporteId, dataToSave);
             } else {
                 dataToSave.fecha_creacion = new Date().toISOString();
@@ -1691,11 +1688,16 @@ class ReporteMedico {
                     if (this.adjuntos && this.adjuntos.some(a => a.tipo === 'application/pdf')) {
                         const pdfAdjuntos = this.adjuntos.filter(a => a.tipo === 'application/pdf');
                         for (const adj of pdfAdjuntos) {
-                            const base64Data = adj.data.split(',')[1];
-                            const attachmentBytes = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
-                            const attachDoc = await PDFDocument.load(attachmentBytes);
-                            const pages = await mainDoc.copyPages(attachDoc, attachDoc.getPageIndices());
-                            pages.forEach(p => mainDoc.addPage(p));
+                            try {
+                                const base64Data = adj.data.split(',')[1];
+                                const attachmentBytes = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
+                                const attachDoc = await PDFDocument.load(attachmentBytes);
+                                const pages = await mainDoc.copyPages(attachDoc, attachDoc.getPageIndices());
+                                pages.forEach(p => mainDoc.addPage(p));
+                            } catch (errAdj) {
+                                console.warn('No se pudo unir el adjunto', adj.nombre, errAdj);
+                                this.showAlert(`El PDF adjunto "${adj.nombre}" no se pudo unir al reporte (puede estar dañado o protegido). El resto sí se incluyó.`, 'warning');
+                            }
                         }
                     }
 
@@ -1791,6 +1793,8 @@ class ReporteMedico {
             img.src = adjunto.data;
 
             await new Promise((resolve) => {
+                img.onerror = () => { console.warn('Imagen adjunta dañada:', adjunto.nombre); resolve(); };
+                setTimeout(resolve, 15000);
                 img.onload = () => {
                     const maxWidth = 180; // mm
                     const maxHeight = 200; // mm
@@ -1988,6 +1992,13 @@ class ReporteMedico {
 
     prefillFromPaciente(paciente) {
         const datos = paciente.reporte_json || {};
+        // Si se estaba editando la valoración de otra persona, esta pasa a ser una valoración nueva
+        const ccActual = (document.getElementById('cc')?.value || '').trim();
+        const ccNuevo = String(paciente.cedula || datos.cc || '').trim();
+        if (this.reporteId && ccNuevo && ccActual && ccNuevo !== ccActual) {
+            Kinetiq.soltarEdicion(this);
+            this.showAlert('Estabas editando otra valoración. Lo que sigue se guardará como valoración nueva.', 'info');
+        }
 
         if (datos.nombre) { document.getElementById('nombre').value = datos.nombre; }
         if (datos.apellido) { document.getElementById('apellido').value = datos.apellido; }

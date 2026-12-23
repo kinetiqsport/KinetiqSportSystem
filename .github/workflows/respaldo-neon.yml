@@ -12,9 +12,10 @@
 name: Respaldo semanal a Neon
 
 on:
-  schedule:
-    # Domingos 3:00 a. m. hora Colombia (08:00 UTC)
-    - cron: '0 8 * * 0'
+  # DESACTIVADO (23-dic-2026): este flujo copiaba desde el Supabase VIEJO hacia Neon con --clean, es decir,
+  # si alguien le agregaba los secretos podía BORRAR los datos actuales de Neon y poner los antiguos.
+  # Solo se puede lanzar a mano y el trabajo está apagado con "if: false". No agregar secretos hasta
+  # reescribirlo para que copie DESDE Neon hacia un destino externo cifrado.
   workflow_dispatch: {}
 
 permissions:
@@ -26,6 +27,7 @@ concurrency:
 
 jobs:
   respaldo:
+    if: false   # apagado a propósito (ver el comentario de arriba)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

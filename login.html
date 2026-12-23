@@ -428,8 +428,9 @@
                     callbackURL: window.location.origin + window.location.pathname,
                     errorCallbackURL: window.location.origin + window.location.pathname + '?error=acceso'
                 });
-                // En una pestaña normal la página ya salió hacia Google; si fue con ventana, terminar aquí
-                await completarLogin();
+                // En una pestaña normal la página ya salió hacia Google; si fue con ventana, terminar aquí.
+                // (En silencio: si todavía no hay sesión es porque se está yendo a Google.)
+                await completarLogin(true);
             } catch (error) {
                 sessionStorage.removeItem(LOGIN_PENDIENTE);
                 console.error('Error en el inicio de sesión:', error);
@@ -441,12 +442,14 @@
             }
         }
 
-        async function completarLogin() {
+        async function completarLogin(enSilencio = false) {
             showLoading(true);
             const cliente = await esperarCliente();
             const { data } = cliente ? await cliente.auth.getSession() : { data: null };
             const session = data?.session;
             if (!session?.user) {
+                // Sin sesión: si se viene de pulsar el botón, la página está saliendo hacia Google
+                if (enSilencio) return false;
                 sessionStorage.removeItem(LOGIN_PENDIENTE);
                 showLoading(false);
                 return false;
@@ -462,7 +465,15 @@
                 .maybeSingle();
             sessionStorage.removeItem(LOGIN_PENDIENTE);
 
-            if (checkError || !allowedUser) {
+            if (checkError) {
+                // No se pudo consultar (red, servidor): no es lo mismo que "sin permiso", no se cierra la sesión
+                console.warn('No se pudo verificar el acceso:', checkError);
+                showError('No se pudo verificar tu acceso. Revisa tu conexión e intenta de nuevo.');
+                showLoading(false);
+                googleLoginBtn.disabled = false;
+                return false;
+            }
+            if (!allowedUser) {
                 console.warn('Usuario no autorizado:', userEmail);
                 await cliente.auth.signOut();
                 sessionStorage.clear();
@@ -473,6 +484,7 @@
             }
 
             const meta = user.user_metadata || {};
+            sessionStorage.removeItem('demoMode'); // venir de la demo no debe dejar la sesión real "en modo demo"
             sessionStorage.setItem('userEmail', userEmail);
             sessionStorage.setItem('userName', meta.displayName || meta.full_name || meta.name || userEmail);
             sessionStorage.setItem('userPicture', meta.profileImageUrl || meta.avatar_url || meta.picture || '');
@@ -507,6 +519,8 @@
 
         // Al cargar: si ya hay sesión, entrar; si se vuelve de Google, terminar el inicio de sesión
         window.addEventListener('load', async () => {
+            // Esta es la pantalla de inicio de sesión real: salir de cualquier modo demostración
+            if (sessionStorage.getItem('demoMode')) sessionStorage.clear();
             if (sessionStorage.getItem('isLoggedIn')) {
                 window.location.href = 'bienvenida.html';
                 return;

@@ -896,11 +896,60 @@
     }
 
     // Marca en el formulario qué valoración se está editando (o si al guardar se crea una nueva)
-    function marcarEdicion(reporte, id, fecha) {
+    function marcarEdicion(reporte, id, fecha, info) {
         if (!reporte) return;
         reporte.reporteId = id || null;
         reporte.fechaValoracionBase = fecha || null;
+        reporte.pacienteBase = (info && info.paciente) || '';
+        reporte.cedulaBase = (info && info.cedula ? String(info.cedula).trim() : '') || null;
         pintarAvisoEdicion(reporte, false);
+    }
+
+    // Suelta la valoración que se estaba editando: lo que venga después se guardará como una NUEVA.
+    // Evita guardar los datos de un paciente encima de la valoración de otro.
+    function soltarEdicion(reporte) {
+        if (!reporte) return;
+        reporte.reporteId = null;
+        reporte.fechaValoracionBase = null;
+        reporte.cedulaBase = null;
+        reporte.pacienteBase = '';
+        reporte.jsonBase = null;
+        // Los adjuntos eran de la otra valoración: no se copian
+        if (Array.isArray(reporte.adjuntos) && reporte.adjuntos.length) reporte.adjuntos = [];
+        reporte.mostrarAdjuntosCargados?.();
+        document.getElementById('avisoEdicion')?.remove();
+    }
+
+    // Si se cambió la cédula de una valoración que ya existía, preguntar antes de pisarla
+    function verificarCedulaAntesDeGuardar(reporte) {
+        if (!reporte?.reporteId || !reporte.cedulaBase) return;
+        const actual = (document.getElementById('cc')?.value || '').trim();
+        if (!actual || actual === reporte.cedulaBase) return;
+        const esCorreccion = window.confirm(
+            `Cambiaste la cédula de ${reporte.cedulaBase} a ${actual} en una valoración que ya estaba guardada.\n\n` +
+            `ACEPTAR: es una corrección de ESE paciente, se actualiza la misma valoración.\n` +
+            `CANCELAR: es otro paciente, se guarda como valoración NUEVA y la anterior no se toca.`);
+        if (esCorreccion) { reporte.cedulaBase = actual; return; }
+        soltarEdicion(reporte);
+        pintarAvisoEdicion(reporte, true);
+    }
+
+    // true si hay algo escrito en el formulario
+    function formularioTieneDatos() {
+        return [...document.querySelectorAll('#reportForm input, #reportForm select, #reportForm textarea')].some(el => {
+            if (!el.id || el.type === 'file' || el.type === 'hidden' || el.readOnly || el.disabled) return false;
+            if (el.type === 'checkbox' || el.type === 'radio') return el.checked;
+            if (/fecha/i.test(el.id) && el.type === 'date') return false;
+            // Un desplegable en su opción inicial no cuenta como "algo escrito"
+            if (el.tagName === 'SELECT') return el.selectedIndex > 0 && el.options[0] && el.value !== el.options[0].value;
+            return String(el.value || '').trim() !== '';
+        });
+    }
+
+    // Pregunta antes de borrar todo lo escrito (solo si hay algo escrito)
+    function confirmarLimpiar() {
+        if (!formularioTieneDatos()) return true;
+        return window.confirm('¿Limpiar todo el formulario?\n\nSe borrará lo que escribiste y el borrador guardado. Esta acción no se puede deshacer.');
     }
 
     function pintarAvisoEdicion(reporte, comoNueva) {
@@ -911,7 +960,7 @@
         if (reporte.reporteId) {
             const aviso = crearAviso('avisoEdicion', form, 'afterbegin', `
                 <span class="aviso-icono" aria-hidden="true">✏️</span>
-                <div class="aviso-texto">Estás <strong>editando la valoración${fecha ? ` del ${fecha}` : ''}</strong>. Al guardar se actualiza esa misma valoración.</div>
+                <div class="aviso-texto">Estás <strong>editando la valoración${reporte.pacienteBase ? ` de ${escapeHtml(reporte.pacienteBase)}` : ''}${fecha ? ` del ${fecha}` : ''}</strong>. Al guardar se actualiza esa misma valoración.</div>
                 <div class="aviso-acciones">
                     <button type="button" class="aviso-btn principal" data-accion="nueva" title="El paciente volvió: guarda esto como otra valoración y conserva la anterior">Guardar como valoración nueva</button>
                 </div>`);
@@ -1031,9 +1080,7 @@
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardar(); });
         form.addEventListener('reset', () => {
             // Limpiar = empezar una valoración nueva
-            reporte.reporteId = null;
-            reporte.fechaValoracionBase = null;
-            document.getElementById('avisoEdicion')?.remove();
+            soltarEdicion(reporte);
             descartarBorrador();
             document.getElementById('avisoBorrador')?.remove();
             pausado = false;
@@ -1061,7 +1108,7 @@
             if (!accion) return;
             if (accion === 'recuperar') {
                 reporte.loadDataFromObject(previo.datos);
-                if (previo.reporteId) marcarEdicion(reporte, previo.reporteId, previo.fechaBase);
+                if (previo.reporteId) marcarEdicion(reporte, previo.reporteId, previo.fechaBase, { paciente: `${previo.datos.nombre || ''} ${previo.datos.apellido || ''}`.trim(), cedula: previo.datos.cc });
                 reporte.updateHeaderPatient?.();
                 reporte.calculateIMC?.();
             } else {
@@ -1096,6 +1143,9 @@
         ordenarValoraciones,
         abrirValoracion,
         marcarEdicion,
+        soltarEdicion,
+        verificarCedulaAntesDeGuardar,
+        confirmarLimpiar,
         botonesValoraciones,
         initBorrador,
         descartarBorrador,

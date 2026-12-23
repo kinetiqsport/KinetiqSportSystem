@@ -20,3 +20,14 @@ window.GOOGLE_CLIENT_ID = ${JSON.stringify(googleClientId)};
 
 fs.writeFileSync('env-config.js', content, 'utf8');
 console.log('✓ env-config.js generado exitosamente en build');
+
+// En Vercel se retiran del sitio publicado los archivos internos (el código del servidor, los flujos de
+// GitHub, los scripts de construcción y los datos de ejemplo). En el repositorio siguen, pero la web no
+// los sirve. Solo ocurre en Vercel, nunca en el equipo local.
+if (process.env.VERCEL) {
+    ['neon', '.github', 'refresh-env.js', 'ejemplo-paciente.json', 'README.md', 'LICENSE', 'package-lock.json', 'muestras-pdf', '.claude']
+        .forEach(ruta => {
+            try { fs.rmSync(ruta, { recursive: true, force: true }); } catch (e) { console.warn('No se pudo retirar', ruta); }
+        });
+    console.log('✓ Archivos internos retirados del sitio publicado');
+}
