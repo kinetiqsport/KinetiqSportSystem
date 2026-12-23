@@ -16,7 +16,7 @@
     <script src="auth-guard.js?v=20261023_v5"></script>
     <style>
         :root {
-            --brand: #0A94B0;
+            --brand: #087D94;
             --brand-strong: #087D94;
             --brand-glow: #19C3E0;
             --pelvic: #8E24AA;
@@ -24,7 +24,7 @@
             --ink: #0F1A1F;
             --ink-2: #33434A;
             --ink-soft: #5B6B73;
-            --ink-muted: #8A989F;
+            --ink-muted: #5F6F77;
             --canvas: #F3F6F8;
             --surface: #FFFFFF;
             --line: #E3E9EC;
@@ -242,7 +242,7 @@
         .chip:hover { border-color: var(--brand); }
         .chip.active { background: var(--ink); border-color: var(--ink); color: #fff; }
         .chip .count {
-            font-size: 11px;
+            font-size: 12px;
             padding: 1px 6px;
             border-radius: 999px;
             background: #EEF2F4;
@@ -298,7 +298,7 @@
             border-radius: 999px;
             background: var(--brand);
             color: #fff;
-            font-size: 11.5px;
+            font-size: 12px;
             display: inline-grid;
             place-items: center;
         }
@@ -335,7 +335,7 @@
             background: rgba(7, 94, 112, 0.12);
             color: #075E70;
             cursor: pointer;
-            font-size: 11px;
+            font-size: 12px;
             line-height: 1;
         }
         .filtro-activo button:hover { background: rgba(7, 94, 112, 0.25); }
@@ -448,7 +448,7 @@
         button.pc-tab { cursor: pointer; }
         .pc-tab .pc-count {
             display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px;
-            border-radius: 999px; background: rgba(15, 26, 31, 0.08); font-size: 11px; text-align: center;
+            border-radius: 999px; background: rgba(15, 26, 31, 0.08); font-size: 12px; text-align: center;
         }
         /* Historial: elegir entre la valoración actual y las anteriores */
         .pc-historial {
@@ -509,7 +509,7 @@
             flex: 1;
             align-content: start;
         }
-        .pc-block-label { font-size: 11px; font-weight: 800; letter-spacing: 0.4px; color: var(--ink-muted); text-transform: uppercase; }
+        .pc-block-label { font-size: 12px; font-weight: 800; letter-spacing: 0.4px; color: var(--ink-muted); text-transform: uppercase; }
         .pc-block-text {
             margin-top: 3px;
             font-size: 13.5px;
@@ -685,14 +685,14 @@
         .an-donut { position: relative; width: 170px; height: 170px; flex: 0 0 170px; }
         .an-donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
         .an-donut-center b { font-size: 26px; font-weight: 800; }
-        .an-donut-center span { font-size: 11.5px; color: var(--ink-muted); }
+        .an-donut-center span { font-size: 12px; color: var(--ink-muted); }
         .an-legend { list-style: none; flex: 1; display: grid; gap: 8px; min-width: 0; }
         .an-legend li { display: grid; grid-template-columns: 12px 1fr auto 38px; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
         .an-legend b { font-weight: 800; color: var(--ink); }
         .an-legend em { font-style: normal; color: var(--ink-muted); text-align: right; }
         .an-swatch { width: 12px; height: 12px; border-radius: 3px; }
         .an-rank-row { display: grid; grid-template-columns: 22px minmax(0, 1.2fr) 1fr 28px; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; }
-        .an-rank-pos { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #F1F4F6; color: var(--ink-soft); font-size: 11.5px; font-weight: 800; }
+        .an-rank-pos { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #F1F4F6; color: var(--ink-soft); font-size: 12px; font-weight: 800; }
         .an-rank-row:first-child .an-rank-pos { background: #FDEEE7; color: #B4501F; }
         .an-rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
         .an-rank-bar { height: 8px; background: #F1F4F6; border-radius: 4px; overflow: hidden; }
@@ -730,7 +730,7 @@
             .chips { flex-wrap: nowrap; overflow-x: auto; width: 100%; padding-bottom: 2px; scrollbar-width: none; }
             .filter-row .spacer { display: none; }
             .adv-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-            .adv-filters .an-field label { font-size: 11.5px; }
+            .adv-filters .an-field label { font-size: 12px; }
             .adv-filters .an-field select, .adv-filters .an-field input { font-size: 14px; padding: 0 6px; }
             .pc-head { padding: 14px 14px 10px; }
             .pc-body { padding: 0 14px 12px; }
@@ -744,6 +744,10 @@
             .an-donut { margin: 0 auto; }
         }
     </style>
+    <meta name="theme-color" content="#087D94">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="stylesheet" href="diseno-2027.css?v=20261223_d1">
 </head>
 <body>
     <header class="topbar">
@@ -1734,7 +1738,7 @@
             metricasEvolucion(tipo) {
                 const comunes = [
                     { id: 'eva', titulo: 'Dolor (EVA)', unidad: '/10', color: '#E64A19', min: 0, max: 10, valor: j => { const e = Kinetiq.evaDe(j); return e !== null && e >= 0 && e <= 10 ? e : null; } },
-                    { id: 'peso', titulo: 'Peso', unidad: ' kg', color: '#0A94B0', valor: j => { const n = this.numeroDe(j.peso); return n > 0 && n < 400 ? n : null; } },
+                    { id: 'peso', titulo: 'Peso', unidad: ' kg', color: '#087D94', valor: j => { const n = this.numeroDe(j.peso); return n > 0 && n < 400 ? n : null; } },
                     { id: 'imc', titulo: 'IMC', unidad: '', color: '#6250d6', valor: j => { const n = this.numeroDe(j.imc); return n > 5 && n < 80 ? n : null; } }
                 ];
                 if (tipo === 'piso_pelvico') {
@@ -1991,7 +1995,7 @@
                     });
                     const dolor = intensidad(deportivos, 'pisada');
                     bloques.push(`
-                        ${modulo === 'todos' ? titulo('Fisioterapia deportiva', '#0A94B0') : ''}
+                        ${modulo === 'todos' ? titulo('Fisioterapia deportiva', '#087D94') : ''}
                         ${columnas(`
                             <div>${subtitulo('Intensidad del dolor')}${nota(`EVA registrada en ${dolor.n} de ${deportivos.length} valoraciones`)}${barList(dolor.items, '#e67e22')}</div>
                             <div>${subtitulo('Zonas de dolor más comunes')}${nota(`Zona identificada en ${conZona} de ${conTexto} valoraciones`)}${barList(ranking(zonaCounts, 8, z => ({ modulo: 'pisada', zona: z })), '#c0392b')}
@@ -1999,12 +2003,12 @@
                                     { label: 'Chequeo / valoración de rendimiento', count: otrasConsultas.chequeo },
                                     { label: 'Sin molestias', count: otrasConsultas.sin_molestias },
                                     { label: 'Dolor sin zona especificada', count: otrasConsultas.sin_zona }
-                                ].filter(i => i.count > 0), '#8A989F')}</div>
-                            <div>${subtitulo('Deportes más practicados')}${barList(ranking(deportes, 8, d => ({ modulo: 'pisada', deporte: d })), '#0A94B0')}
+                                ].filter(i => i.count > 0), '#5F6F77')}</div>
+                            <div>${subtitulo('Deportes más practicados')}${barList(ranking(deportes, 8, d => ({ modulo: 'pisada', deporte: d })), '#087D94')}
                                 ${(sinDeporte || otrosDeportes) ? subtitulo('Sin deporte / otros') + barList([
                                     { label: 'Sin deporte / sedentario', count: sinDeporte, ir: { modulo: 'pisada', deporte: 'Sin deporte / sedentario' } },
                                     { label: 'Otros', count: otrosDeportes, ir: { modulo: 'pisada', deporte: 'Otros' } }
-                                ].filter(i => i.count > 0), '#8A989F') : ''}</div>
+                                ].filter(i => i.count > 0), '#5F6F77') : ''}</div>
                         `)}`);
                 }
 
@@ -2065,6 +2069,7 @@
             window.reportesViewer = new ReportesViewer();
         });
     </script>
-    <script src="temporadas.js?v=20261218_t7" defer></script>
+    <script src="temporadas.js?v=20261223_t8" defer></script>
+    <script src="diseno-2027.js?v=20261223_d1" defer></script>
 </body>
 </html>

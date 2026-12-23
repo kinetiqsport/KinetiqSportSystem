@@ -190,6 +190,7 @@
         .tmp-boton:hover, .tmp-boton:focus-visible { opacity: 1; }
         .tmp-boton.apagado { filter: grayscale(1); opacity: 0.4; }
         @media (prefers-reduced-motion: reduce) { .tmp-saludo { animation: none; } }
+        html.tmp-off :is(.tmp-guirnalda, .tmp-lienzo, .tmp-arbol, .tmp-rincon, .tmp-sombrero, .tmp-saludo, .tmp-escena) { display: none !important; }
         @media print { .tmp-guirnalda, .tmp-lienzo, .tmp-boton, .tmp-saludo { display: none !important; } }
     `;
     estilo.textContent += `
@@ -608,6 +609,7 @@
         ctx = lienzo.getContext('2d');
         ajustar();
 
+        document.documentElement.classList.toggle('tmp-off', apagados);
         if (!sinMovimiento) {
             const titulo = () => (apagados ? 'Encender los efectos de temporada' : 'Apagar los efectos de temporada');
             const boton = document.createElement('button');
@@ -619,6 +621,7 @@
             boton.addEventListener('click', () => {
                 apagados = !apagados;
                 guardar(apagados);
+                document.documentElement.classList.toggle('tmp-off', apagados);
                 boton.classList.toggle('apagado', apagados);
                 boton.title = titulo();
                 boton.setAttribute('aria-label', boton.title);

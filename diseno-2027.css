@@ -1,0 +1,129 @@
+/* =========================================================================
+   Kinetiq · capa de diseño 2027
+   Se carga DESPUÉS de los estilos de cada página y solo suma o afina:
+   tokens, contraste, foco, microinteracciones, barra de estado, paleta Ctrl+K.
+   Todo el movimiento se apaga con "reducir movimiento" del sistema.
+   ========================================================================= */
+
+:root {
+    /* Tokens de diseño (una sola fuente de verdad para lo nuevo) */
+    --kq-marca: #087D94;                       /* turquesa con contraste AA sobre blanco (4.9:1) */
+    --kq-marca-fuerte: #06687B;
+    --kq-marca-suave: color-mix(in oklab, var(--kq-marca) 10%, white);
+    --kq-tinta: #0F1A1F;
+    --kq-tinta-suave: #4F5F68;                 /* texto secundario AA */
+    --kq-tinta-tenue: #5F6F77;                 /* texto de apoyo AA (4.9:1) */
+    --kq-linea: #E3E9EC;
+    --kq-superficie: #FFFFFF;
+    --kq-radio: 14px;
+    --kq-sombra-1: 0 1px 2px rgba(15, 26, 31, .06), 0 1px 1px rgba(15, 26, 31, .04);
+    --kq-sombra-2: 0 8px 24px -8px rgba(15, 26, 31, .18), 0 2px 6px rgba(15, 26, 31, .06);
+    --kq-ease: cubic-bezier(.2, .8, .2, 1);
+    --kq-foco: 0 0 0 3px rgba(8, 125, 148, .28);
+}
+
+/* --- Transición suave entre páginas (Chrome/Edge/Safari recientes; el resto navega normal) --- */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: kq-sale .18s ease both; }
+::view-transition-new(root) { animation: kq-entra .28s var(--kq-ease) both; }
+@keyframes kq-sale { to { opacity: 0; } }
+@keyframes kq-entra { from { opacity: 0; transform: translateY(6px); } }
+
+/* --- Foco visible y consistente (teclado y lector de pantalla) --- */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--kq-marca);
+    outline-offset: 2px;
+    box-shadow: var(--kq-foco);
+}
+:where(input, select, textarea):focus-visible { outline-offset: 0; }
+
+/* --- Texto de apoyo: el gris claro anterior no alcanzaba contraste suficiente --- */
+.form-text, .help-text, small, .text-muted { color: var(--kq-tinta-tenue); }
+::placeholder { color: #7A8991; opacity: 1; }
+
+/* --- Microinteracciones --- */
+@media (prefers-reduced-motion: no-preference) {
+    :where(button, .action-card, .val-btn, .opt-btn, .aviso-btn, .logout-btn, a.pc-btn) {
+        transition: transform .16s var(--kq-ease), box-shadow .2s var(--kq-ease), background-color .2s, border-color .2s, color .2s;
+    }
+    :where(button, .opt-btn, .val-btn, .aviso-btn):not(:disabled):active { transform: scale(.97); }
+    .action-card:hover { transform: translateY(-3px); box-shadow: var(--kq-sombra-2); }
+
+    /* Las secciones y tarjetas aparecen al llegar a ellas (solo donde el navegador lo permite) */
+    @supports (animation-timeline: view()) {
+        .section, .action-card, .kpi, .recent, .pc, .an-card {
+            animation: kq-aparece both var(--kq-ease) linear;
+            animation-timeline: view();
+            animation-range: entry 0% entry 28%;
+        }
+        @keyframes kq-aparece { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* --- Números e indicadores: cifras alineadas y animación de carga --- */
+.kpi-value, .kq-num { font-variant-numeric: tabular-nums; }
+.kq-cargando {
+    color: transparent !important; border-radius: 8px; min-width: 2.2ch;
+    background: linear-gradient(90deg, #eef2f4 25%, #f7f9fa 50%, #eef2f4 75%) 0 0 / 200% 100%;
+    animation: kq-brillo 1.2s linear infinite;
+}
+@keyframes kq-brillo { to { background-position: -200% 0; } }
+
+/* --- Barra de estado fija en los formularios (quién, nueva/edición, borrador) --- */
+.kq-estado {
+    position: fixed; z-index: 900; bottom: 14px; left: 50%; transform: translate(-50%, 160%);
+    display: flex; align-items: center; gap: 10px; max-width: min(92vw, 720px);
+    padding: 8px 14px; border-radius: 999px; font: 600 13px/1.2 "Plus Jakarta Sans", "Segoe UI", sans-serif;
+    color: var(--kq-tinta); background: rgba(255, 255, 255, .78);
+    -webkit-backdrop-filter: saturate(160%) blur(14px); backdrop-filter: saturate(160%) blur(14px);
+    border: 1px solid rgba(15, 26, 31, .08); box-shadow: var(--kq-sombra-2);
+    transition: transform .35s var(--kq-ease);
+}
+.kq-estado.visible { transform: translate(-50%, 0); }
+@media (min-width: 769px) { .kq-estado { left: calc(50% - 56px); } }
+.kq-estado .kq-modo { padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .02em; background: var(--kq-marca-suave); color: var(--kq-marca-fuerte); }
+.kq-estado .kq-modo.edicion { background: #FFF1DB; color: #8A4B00; }
+.kq-estado .kq-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kq-estado .kq-borrador { color: var(--kq-tinta-tenue); font-weight: 500; white-space: nowrap; }
+@media (max-width: 768px) { .kq-estado { bottom: 96px; } }
+@media (max-width: 480px) { .kq-estado .kq-borrador { display: none; } }
+
+/* --- Paleta de comandos (Ctrl + K) --- */
+.kq-paleta { position: fixed; inset: 0; z-index: 2000; display: none; align-items: flex-start; justify-content: center; padding: 12vh 16px 16px; background: rgba(11, 20, 23, .45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.kq-paleta.abierta { display: flex; }
+.kq-paleta-caja { width: min(560px, 100%); background: #fff; border-radius: 18px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .5); overflow: hidden; font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif; }
+.kq-paleta input { width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--kq-linea); padding: 18px 20px; font-size: 16px; outline: none; background: transparent; color: var(--kq-tinta); }
+.kq-paleta ul { list-style: none; margin: 0; padding: 8px; max-height: 50vh; overflow: auto; }
+.kq-paleta li { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--kq-tinta); }
+.kq-paleta li small { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--kq-tinta-tenue); }
+.kq-paleta li[aria-selected="true"], .kq-paleta li:hover { background: var(--kq-marca-suave); color: var(--kq-marca-fuerte); }
+.kq-paleta-pie { padding: 9px 16px; border-top: 1px solid var(--kq-linea); font-size: 12px; color: var(--kq-tinta-tenue); display: flex; gap: 14px; }
+.kq-paleta kbd { font: inherit; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: #EEF2F4; }
+.kq-atajo { position: fixed; right: 14px; bottom: 14px; z-index: 840; display: none; }
+@media (hover: hover) and (pointer: fine) { .kq-atajo { display: block; } }
+.kq-atajo button { border: 1px solid var(--kq-linea); background: rgba(255,255,255,.9); color: var(--kq-tinta-tenue); border-radius: 999px; padding: 6px 12px; font: 600 12px "Plus Jakarta Sans", "Segoe UI", sans-serif; cursor: pointer; box-shadow: var(--kq-sombra-1); }
+.kq-atajo button:hover { color: var(--kq-marca-fuerte); border-color: var(--kq-marca); }
+@media print { .kq-estado, .kq-paleta, .kq-atajo { display: none !important; } }
+
+/* --- Celular: letra legible y botones que se pueden tocar --- */
+@media (max-width: 768px) {
+    body { -webkit-text-size-adjust: 100%; }
+    :where(.opt-btn, .val-btn, .aviso-btn, .val-toggle, .logout-btn, .btn, button.pc-btn) { min-height: 44px; }
+    .action-button { min-height: 52px; }
+    .kq-atajo { display: none !important; }
+}
+
+@media (max-width: 480px) {
+    :is(.modulo-deportivo, .modulo-pelvico) .action-button-label { font-size: 11px; letter-spacing: 0; }
+}
+
+/* --- Inicio: indicadores con acento de color y un poco más de presencia --- */
+.kpi { position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, #19C3E0, var(--kq-marca)); border-radius: 4px 0 0 4px; }
+.kpi:nth-child(2)::before { background: linear-gradient(180deg, #9aa9b1, #5F6F77); }
+.kpi:nth-child(3)::before { background: linear-gradient(180deg, #C46BD6, #8E24AA); }
+.kpi:nth-child(4)::before { background: linear-gradient(180deg, #5ED6A4, #1F9D6B); }

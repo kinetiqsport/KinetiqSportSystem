@@ -10,11 +10,11 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --brand: #0A94B0;
+            --brand: #087D94;
             --brand-strong: #087D94;
             --ink: #0F1A1F;
             --ink-soft: #5B6B73;
-            --ink-muted: #8A989F;
+            --ink-muted: #5F6F77;
             --bg: #F3F6F8;
             --surface: #FFFFFF;
             --line: #E3E9EC;
@@ -85,7 +85,7 @@
         .row-email { flex: 1 1 220px; font-weight: 600; font-size: 14.5px; word-break: break-all; }
         .tag {
             display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px;
-            font-size: 11.5px; font-weight: 700; vertical-align: middle;
+            font-size: 12px; font-weight: 700; vertical-align: middle;
         }
         .tag.admin { background: rgba(10,148,176,0.12); color: var(--brand-strong); }
         .tag.me { background: #EEF1F3; color: var(--ink-soft); }
@@ -111,6 +111,10 @@
     <script src="env-config.js"></script>
     <script src="supabase-config.js?v=20261218_neon1"></script>
     <script src="auth-guard.js?v=20261023_v5"></script>
+    <meta name="theme-color" content="#087D94">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="stylesheet" href="diseno-2027.css?v=20261223_d1">
 </head>
 <body>
     <header class="topbar">
@@ -268,6 +272,7 @@
 
         if (sessionStorage.getItem('isLoggedIn')) iniciar();
     </script>
-    <script src="temporadas.js?v=20261218_t7" defer></script>
+    <script src="temporadas.js?v=20261223_t8" defer></script>
+    <script src="diseno-2027.js?v=20261223_d1" defer></script>
 </body>
 </html>

@@ -11,7 +11,7 @@
 
 /* Variables CSS para fácil mantenimiento */
 :root {
-    --primary-color: #0A94B0;      /* Turquesa corporativo */
+    --primary-color: #087D94;      /* Turquesa corporativo */
     --secondary-color: #087D94;    /* Turquesa oscuro */
     --light-bg: #F5F8FA;           /* Fondo claro */
     --header-light: #E8F2F8;       /* Fondo claro para headers */
@@ -61,7 +61,7 @@ body {
    ========================================================================= */
 
 .header {
-    background: linear-gradient(135deg, #0A94B0 0%, #0B7E96 100%);
+    background: linear-gradient(135deg, #087D94 0%, #0B7E96 100%);
     color: var(--white);
     padding: 28px 36px;
     margin-bottom: 30px;
@@ -216,7 +216,7 @@ body {
 }
 
 .section-header {
-    background: linear-gradient(135deg, #0A94B0 0%, #076D82 100%);
+    background: linear-gradient(135deg, #087D94 0%, #076D82 100%);
     color: var(--white);
     padding: 18px 24px;
     border-radius: var(--border-radius) var(--border-radius) 0 0;
@@ -232,7 +232,7 @@ body {
     top: 0;
     bottom: 0;
     width: 3px;
-    background: #0A94B0;
+    background: #087D94;
 }
 
 .section-header h2 {
@@ -402,7 +402,7 @@ textarea.form-control {
 
 .file-upload-cta {
     margin-left: auto;
-    background: linear-gradient(135deg, #0A94B0, #076D82);
+    background: linear-gradient(135deg, #087D94, #076D82);
     color: var(--white);
     padding: 10px 14px;
     border-radius: 10px;
@@ -869,7 +869,7 @@ textarea.field-missing, select.field-missing {
 
     .salto-input {
         padding: 6px 8px;
-        font-size: 11px;
+        font-size: 12px;
     }
 }
 
@@ -928,7 +928,7 @@ textarea.field-missing, select.field-missing {
         flex: 1;
         min-width: 100px;
         padding: 8px 12px;
-        font-size: 11px;
+        font-size: 12px;
         gap: 4px;
     }
 
@@ -937,7 +937,7 @@ textarea.field-missing, select.field-missing {
     }
 
     .data-table {
-        font-size: 11px;
+        font-size: 12px;
     }
 
     .data-table th,
@@ -953,7 +953,7 @@ textarea.field-missing, select.field-missing {
 @media print {
     body {
         background: var(--white);
-        font-size: 11px;
+        font-size: 12px;
     }
 
     .container {
@@ -1058,7 +1058,7 @@ textarea.field-missing, select.field-missing {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(135deg, #0A94B0 0%, #076D82 100%);
+    background: linear-gradient(135deg, #087D94 0%, #076D82 100%);
     border-radius: 50%;
     font-size: 40px;
 }
@@ -1108,7 +1108,7 @@ textarea.field-missing, select.field-missing {
 }
 
 .modal-btn-confirm {
-    background: linear-gradient(135deg, #0A94B0 0%, #076D82 100%);
+    background: linear-gradient(135deg, #087D94 0%, #076D82 100%);
     color: white;
 }
 
@@ -1130,7 +1130,7 @@ textarea.field-missing, select.field-missing {
 
 .spinner {
     border: 4px solid #f3f3f3;
-    border-top: 4px solid #0A94B0;
+    border-top: 4px solid #087D94;
     border-radius: 50%;
     width: 50px;
     height: 50px;
@@ -1216,7 +1216,7 @@ textarea.field-missing, select.field-missing {
 }
 
 .action-button.info {
-    background: linear-gradient(135deg, #0A94B0 0%, #076D82 100%);
+    background: linear-gradient(135deg, #087D94 0%, #076D82 100%);
     color: white;
     border: none;
 }
@@ -1228,7 +1228,7 @@ textarea.field-missing, select.field-missing {
 }
 
 .action-button.neutral {
-    background: linear-gradient(135deg, #0A94B0 0%, #076D82 100%);
+    background: linear-gradient(135deg, #087D94 0%, #076D82 100%);
     color: white;
     border: none;
 }
@@ -1343,7 +1343,7 @@ textarea.field-missing, select.field-missing {
     display: block;
     height: 100%;
     width: 0;
-    background: linear-gradient(90deg, #0A94B0, #19C3E0);
+    background: linear-gradient(90deg, #087D94, #19C3E0);
     border-radius: 3px;
     transition: width 0.4s ease;
 }
@@ -1379,7 +1379,7 @@ textarea.field-missing, select.field-missing {
     border: 2px solid #C9D4D9;
     display: inline-grid;
     place-items: center;
-    font-size: 9px;
+    font-size: 12px;
     line-height: 1;
     color: #fff;
 }
@@ -1439,7 +1439,7 @@ textarea.field-missing, select.field-missing {
     margin-top: 6px;
     font-size: 12.5px;
     font-weight: 700;
-    color: #8A989F;
+    color: #5F6F77;
 }
 @media (max-width: 520px) {
     .eva-scale { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -1455,7 +1455,7 @@ body:is(.modulo-deportivo, .modulo-pelvico) {
     --font-primary: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
     --ink: #0F1A1F;
     --ink-soft: #5B6B73;
-    --ink-muted: #8A989F;
+    --ink-muted: #5F6F77;
     --surface: #FFFFFF;
     --canvas: #F3F6F8;
     --line: #E3E9EC;
@@ -1738,7 +1738,7 @@ body.modulo-pelvico .field-filled { border-color: #D9C3E0 !important; }
 }
 :is(.modulo-deportivo, .modulo-pelvico) .action-button.success:hover { filter: brightness(1.08); transform: none; box-shadow: 0 6px 16px var(--accent-ring); }
 :is(.modulo-deportivo, .modulo-pelvico) .action-button.info { color: #fff; }
-:is(.modulo-deportivo, .modulo-pelvico) .action-button-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.1px; margin-top: 5px; }
+:is(.modulo-deportivo, .modulo-pelvico) .action-button-label { font-size: 12px; font-weight: 700; letter-spacing: 0.1px; margin-top: 5px; }
 
 /* ---------- Pie ---------- */
 :is(.modulo-deportivo, .modulo-pelvico) .footer {
@@ -1808,12 +1808,12 @@ body.modulo-pelvico .field-filled { border-color: #D9C3E0 !important; }
         min-width: 44px;
         height: 52px;
     }
-    :is(.modulo-deportivo, .modulo-pelvico) .action-button-label { font-size: 9.5px; }
+    :is(.modulo-deportivo, .modulo-pelvico) .action-button-label { font-size: 12px; }
 }
 @media (max-width: 480px) {
     :is(.modulo-deportivo, .modulo-pelvico) .main-title, :is(.modulo-deportivo, .modulo-pelvico) .main-title .line2 { font-size: 20px; }
     :is(.modulo-deportivo, .modulo-pelvico) .form-control { font-size: 16px; } /* Evita el zoom automático de iOS */
-    :is(.modulo-deportivo, .modulo-pelvico) .action-button-label { display: block; font-size: 9px; }
+    :is(.modulo-deportivo, .modulo-pelvico) .action-button-label { display: block; font-size: 12px; }
     :is(.modulo-deportivo, .modulo-pelvico) .modal-content { padding: 24px 18px; }
 }
 
@@ -1959,7 +1959,7 @@ body.modulo-pelvico .form-progress-pill.active { outline-color: var(--accent-rin
     text-align: left;
     cursor: pointer;
 }
-.opt-menu-item span { font-size: 11.5px; font-weight: 800; color: #8A989F; }
+.opt-menu-item span { font-size: 12px; font-weight: 800; color: #5F6F77; }
 .opt-menu-item:hover, .opt-menu-item:focus-visible { background: #F1F4F6; outline: none; }
 .opt-menu-item.selected { background: var(--primary-color); color: #fff; }
 .opt-menu-item.selected span { color: rgba(255, 255, 255, 0.8); }
@@ -2044,7 +2044,7 @@ body.modulo-pelvico .form-progress-pill.active { outline-color: var(--accent-rin
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: #8A989F;
+    color: #5F6F77;
     font-size: 14px;
     cursor: pointer;
 }
@@ -2058,11 +2058,11 @@ body.modulo-pelvico .form-progress-pill.active { outline-color: var(--accent-rin
 .val-btn {
     display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;
     padding: 7px 14px; margin-left: 6px;
-    background: #0A94B0; color: #fff; white-space: nowrap;
+    background: #087D94; color: #fff; white-space: nowrap;
     border: none; border-radius: 8px; cursor: pointer;
     font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1.2;
 }
-.val-btn small { font-size: 11px; font-weight: 600; opacity: 0.85; }
+.val-btn small { font-size: 12px; font-weight: 600; opacity: 0.85; }
 .val-btn.pelvic { background: #8E24AA; }
 .val-btn:hover { filter: brightness(1.08); }
 .val-toggle {
@@ -2083,7 +2083,7 @@ body.modulo-pelvico .form-progress-pill.active { outline-color: var(--accent-rin
     border: 1px solid #E3E9EC; border-radius: 8px; cursor: pointer;
     font-family: inherit; font-size: 13px; font-weight: 600; color: #33434A;
 }
-.val-item small { color: #8A989F; font-weight: 600; }
+.val-item small { color: #5F6F77; font-weight: 600; }
 .val-item em { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 700; color: var(--primary-color); }
 .val-item:hover { border-color: var(--primary-color); }
 .search-result-actions { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
