@@ -82,6 +82,9 @@ async function usuarioDelToken(request) {
     if (!payload.exp || payload.exp < ahora - 30) return null;
     const issuer = new URL(process.env.NEON_AUTH_BASE_URL).origin;
     if (!payload.iss || new URL(payload.iss).origin !== issuer) return null; // el emisor es obligatorio
+    // Neon Auth gestionado pone también la audiencia = origen de la URL de autenticación
+    const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+    if (!aud.some(x => x && new URL(x).origin === issuer)) return null;
     return payload.sub || null;
   } catch {
     return null;
