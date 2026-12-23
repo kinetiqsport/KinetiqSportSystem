@@ -2,7 +2,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Status-Production%20Ready-brightgreen?style=for-the-badge" alt="Status" />
-  <img src="https://img.shields.io/badge/Security-Supabase%20RLS%20%2B%20OAuth2-blue?style=for-the-badge" alt="Security" />
+  <img src="https://img.shields.io/badge/Security-Neon%20RLS%20%2B%20OAuth2-blue?style=for-the-badge" alt="Security" />
   <img src="https://img.shields.io/badge/License-Proprietary%20%2F%20All%20Rights%20Reserved-red?style=for-the-badge" alt="License" />
   <img src="https://img.shields.io/badge/Architecture-Cloud%20Native%20SPA-orange?style=for-the-badge" alt="Architecture" />
 </p>
@@ -65,7 +65,7 @@ Una aplicación web segura, intuitiva y de alto rendimiento que:
 
 La aplicación maneja información de salud sensible, por lo que incorpora defensas de grado de producción:
 
-* **Autenticación Criptográfica:** Integración con **Google Identity Services (GIS OAuth 2.0)** validada por tokens JWT en **Supabase Auth**.
+* **Autenticación Criptográfica:** Integración con **Google Identity Services (GIS OAuth 2.0)** validada por tokens JWT en **Neon Auth**.
 * **Base de Datos Blindada (Row Level Security):** Políticas RLS estrictas en PostgreSQL que impiden el acceso anónimo y restringen la lectura/escritura únicamente al personal autorizado en `allowed_users`.
 * **Guardia de Sesión Centralizada (`auth-guard.js`):** Validación continua del estado de la sesión, temporizador automático de inactividad a los 45 minutos y purga de memoria local al cerrar sesión.
 * **Mitigación de XSS y Clickjacking:** Sanitización rigurosa del DOM y cabeceras HTTP de seguridad (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`).
@@ -77,8 +77,8 @@ La aplicación maneja información de salud sensible, por lo que incorpora defen
 | Capa | Tecnologías |
 | :--- | :--- |
 | **Frontend** | Vanilla JavaScript (ES6+ modular), HTML5 Semántico, CSS3 (CSS Grid & Flexbox) |
-| **Backend & Base de Datos** | [Supabase](https://supabase.com/) (PostgreSQL 15+, Row-Level Security, Auth JWT, Realtime) |
-| **Autenticación** | Google OAuth 2.0 (Google Identity Services) + Supabase Auth |
+| **Backend & Base de Datos** | [Neon](https://neon.com/) (PostgreSQL, Row-Level Security, Data API, Funciones y Storage) |
+| **Autenticación** | Google OAuth 2.0 + Neon Auth |
 | **Generación de Documentos** | [jsPDF](https://github.com/parallax/jsPDF) + AutoTable (renderizado cliente), [pdf-lib](https://pdf-lib.js.org/) (unión de adjuntos), [pdf.js](https://mozilla.github.io/pdf.js/) (lectura de PDFs) |
 | **Despliegue & Hosting** | [Vercel](https://vercel.com/) (Edge Network, Serverless rewrite configs) |
 

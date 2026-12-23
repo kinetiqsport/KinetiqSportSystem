@@ -14,7 +14,7 @@ create table if not exists public.auditoria (
 alter table public.auditoria enable row level security;
 drop policy if exists "Administradores ven la auditoria" on public.auditoria;
 create policy "Administradores ven la auditoria" on public.auditoria for select to authenticated using (public.is_admin());
-revoke all on public.auditoria from anon, authenticated;
+revoke all on public.auditoria from authenticated;  -- (en esta base no existe el rol "anon")
 grant select on public.auditoria to authenticated;
 
 -- Sella creado_por / modificado_por / user_id con la persona que tiene la sesión
