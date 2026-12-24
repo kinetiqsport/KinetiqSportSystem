@@ -927,15 +927,83 @@
         document.getElementById('avisoEdicion')?.remove();
     }
 
+
+    // ---------- Avisos y diálogos accesibles (reemplazan alert/confirm del navegador) ----------
+    const ui = (function () {
+        let zona = null;
+        function zonaAvisos() {
+            if (zona) return zona;
+            zona = document.createElement('div');
+            zona.className = 'kq-avisos'; zona.setAttribute('role', 'status'); zona.setAttribute('aria-live', 'polite'); zona.setAttribute('aria-atomic', 'false');
+            document.body.appendChild(zona);
+            return zona;
+        }
+        // aviso(texto, { tipo: success|error|warning|info, accion: { texto, fn }, ms })
+        function aviso(texto, opts = {}) {
+            const tipo = opts.tipo || 'info';
+            const z = zonaAvisos();
+            z.querySelectorAll('.kq-aviso:not(.con-accion)').forEach(n => n.remove());
+            const el = document.createElement('div');
+            el.className = `kq-aviso kq-aviso-${tipo}` + (opts.accion ? ' con-accion' : '');
+            if (tipo === 'error') el.setAttribute('role', 'alert');
+            const t = document.createElement('span'); t.className = 'kq-aviso-txt'; t.textContent = texto; el.appendChild(t);
+            let cerrado = false;
+            const quitar = () => { if (cerrado) return; cerrado = true; el.classList.add('saliendo'); setTimeout(() => el.remove(), 250); };
+            if (opts.accion) {
+                const b = document.createElement('button'); b.type = 'button'; b.className = 'kq-aviso-accion'; b.textContent = opts.accion.texto || 'Deshacer';
+                b.addEventListener('click', () => { quitar(); try { opts.accion.fn(); } catch (e) { console.error(e); } });
+                el.appendChild(b);
+            }
+            const x = document.createElement('button'); x.type = 'button'; x.className = 'kq-aviso-x'; x.setAttribute('aria-label', 'Cerrar aviso'); x.textContent = '×';
+            x.addEventListener('click', quitar); el.appendChild(x);
+            z.appendChild(el);
+            const ms = opts.ms || (opts.accion ? 9000 : (tipo === 'error' || tipo === 'warning' ? 8000 : 3500));
+            setTimeout(quitar, ms);
+            return { cerrar: quitar };
+        }
+        // confirmar({ titulo, texto, ok, cancelar, peligro }) -> Promise<boolean>. Esc o fuera = cancelar.
+        function confirmar(o = {}) {
+            return new Promise(resolve => {
+                const previo = document.activeElement;
+                const fondo = document.createElement('div'); fondo.className = 'kq-dlg-fondo';
+                const id = 'kqdlg' + Date.now();
+                fondo.innerHTML = `<div class="kq-dlg" role="alertdialog" aria-modal="true" aria-labelledby="${id}t" aria-describedby="${id}d">
+                    <h2 id="${id}t"></h2><p id="${id}d"></p>
+                    <div class="kq-dlg-btns"><button type="button" class="kq-dlg-no"></button><button type="button" class="kq-dlg-si"></button></div></div>`;
+                const caja = fondo.firstElementChild;
+                fondo.querySelector('h2').textContent = o.titulo || '¿Continuar?';
+                fondo.querySelector('p').textContent = o.texto || '';
+                const no = fondo.querySelector('.kq-dlg-no'), si = fondo.querySelector('.kq-dlg-si');
+                no.textContent = o.cancelar || 'Cancelar'; si.textContent = o.ok || 'Aceptar';
+                if (o.peligro) si.classList.add('peligro');
+                const cerrar = (v) => { document.removeEventListener('keydown', tecla, true); fondo.remove(); document.body.classList.remove('kq-dlg-abierto'); try { previo?.focus?.(); } catch (e) {} resolve(v); };
+                const tecla = (e) => {
+                    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(false); }
+                    else if (e.key === 'Tab') {
+                        const f = [no, si]; const i = f.indexOf(document.activeElement);
+                        e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+                    }
+                };
+                no.addEventListener('click', () => cerrar(false)); si.addEventListener('click', () => cerrar(true));
+                fondo.addEventListener('mousedown', e => { if (e.target === fondo) cerrar(false); });
+                document.addEventListener('keydown', tecla, true);
+                document.body.appendChild(fondo); document.body.classList.add('kq-dlg-abierto');
+                (o.peligro || o.enfocarCancelar ? no : si).focus();
+            });
+        }
+        return { aviso, confirmar };
+    })();
+
     // Si se cambió la cédula de una valoración que ya existía, preguntar antes de pisarla
-    function verificarCedulaAntesDeGuardar(reporte) {
+    async function verificarCedulaAntesDeGuardar(reporte) {
         if (!reporte?.reporteId || !reporte.cedulaBase) return;
         const actual = (document.getElementById('cc')?.value || '').trim();
         if (!actual || actual === reporte.cedulaBase) return;
-        const esCorreccion = window.confirm(
-            `Cambiaste la cédula de ${reporte.cedulaBase} a ${actual} en una valoración que ya estaba guardada.\n\n` +
-            `ACEPTAR: es una corrección de ESE paciente, se actualiza la misma valoración.\n` +
-            `CANCELAR: es otro paciente, se guarda como valoración NUEVA y la anterior no se toca.`);
+        const esCorreccion = await ui.confirmar({
+            titulo: 'Cambiaste la cédula',
+            texto: `Esta valoración ya estaba guardada con la cédula ${reporte.cedulaBase} y ahora dice ${actual}. ` +
+                `¿Es una corrección del mismo paciente (se actualiza la misma valoración) o es otro paciente (se guarda como valoración nueva y la anterior no se toca)?`,
+            ok: 'Es una corrección', cancelar: 'Es otro paciente' });
         if (esCorreccion) { reporte.cedulaBase = actual; return; }
         soltarEdicion(reporte);
         pintarAvisoEdicion(reporte, true);
@@ -951,8 +1019,11 @@
             if (!data?.fecha_modificacion) return true;
             if (new Date(data.fecha_modificacion).getTime() === new Date(reporte.modificadoBase).getTime()) return true;
             const cuando = new Date(data.fecha_modificacion).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
-            return window.confirm(`Esta valoración fue modificada por ${data.modificado_por || 'otra persona'} el ${cuando}, después de que tú la abrieras.\n\n` +
-                `ACEPTAR: guardar de todos modos (se sobrescriben sus cambios).\nCANCELAR: no guardar; vuelve a abrir la valoración para ver lo último.`);
+            return ui.confirmar({
+                titulo: 'Alguien más la modificó',
+                texto: `Esta valoración fue modificada por ${data.modificado_por || 'otra persona'} el ${cuando}, después de que tú la abrieras. ` +
+                    `Si guardas de todos modos, se sobrescriben sus cambios. Si no guardas, vuelve a abrir la valoración para ver lo último.`,
+                ok: 'Guardar de todos modos', cancelar: 'No guardar', peligro: true });
         } catch (e) { return true; /* si no se puede comprobar, no se bloquea el guardado */ }
     }
     async function anotarModificacion(reporte) {
@@ -984,9 +1055,9 @@
     }
 
     // Pregunta antes de borrar todo lo escrito (solo si hay algo escrito)
-    function confirmarLimpiar() {
+    async function confirmarLimpiar() {
         if (!formularioTieneDatos()) return true;
-        return window.confirm('¿Limpiar todo el formulario?\n\nSe borrará lo que escribiste y el borrador guardado. Esta acción no se puede deshacer.');
+        return ui.confirmar({ titulo: '¿Limpiar todo el formulario?', texto: 'Se borrará lo que escribiste y el borrador guardado. Esta acción no se puede deshacer.', ok: 'Sí, limpiar', cancelar: 'Cancelar', peligro: true });
     }
 
     function pintarAvisoEdicion(reporte, comoNueva) {
@@ -1186,6 +1257,7 @@
         anotarModificacion,
         limpiarAdjuntosQuitados,
         confirmarLimpiar,
+        ui,
         formularioTieneDatos,
         botonesValoraciones,
         initBorrador,

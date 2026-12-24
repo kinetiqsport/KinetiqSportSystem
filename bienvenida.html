@@ -139,7 +139,7 @@
         .kpis {
             margin-top: -64px;
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(5, 1fr);
             gap: 14px;
         }
         .kpi {
@@ -296,6 +296,7 @@
 
         @media (max-width: 900px) {
             .kpis { grid-template-columns: repeat(2, 1fr); }
+            .kpis .kpi:nth-child(5) { grid-column: 1 / -1; }
             .actions { grid-template-columns: 1fr; }
         }
         @media (max-width: 520px) {
@@ -310,12 +311,12 @@
     </style>
     <script src="env-config.js"></script>
     <script src="supabase-config.js?v=20261223_f2"></script>
-    <script src="kinetiq-common.js?v=20261223_f3"></script>
+    <script src="kinetiq-common.js?v=20261223_f4"></script>
     <script src="auth-guard.js?v=20261023_v5"></script>
     <meta name="theme-color" content="#087D94">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="diseno-2027.css?v=20261223_d4">
+    <link rel="stylesheet" href="diseno-2027.css?v=20261223_d10">
 </head>
 <body>
     <header class="topbar">
@@ -368,40 +369,11 @@
                 <div class="kpi-value" id="kpiAnio">—</div>
                 <div class="kpi-delta" id="kpiAnioSub">&nbsp;</div>
             </div>
-        </div>
-
-        <h2 class="section-title">Accesos rápidos</h2>
-        <div class="actions">
-            <a href="index.html" class="action-card">
-                <span class="action-icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-                </span>
-                <h3>Fisioterapia deportiva</h3>
-                <p>Valoración: anamnesis, actividad física, postura, marcha y pruebas.</p>
-                <span class="action-go">Iniciar valoración
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                </span>
-            </a>
-            <a href="reporte-piso-pelvico.html" class="action-card pelvic">
-                <span class="action-icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>
-                </span>
-                <h3>Piso pélvico</h3>
-                <p>Valoración completa: dinámicas miccional, defecatoria, obstétrica y sexual.</p>
-                <span class="action-go">Iniciar valoración
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                </span>
-            </a>
-            <a href="ver-reportes.html" class="action-card stats">
-                <span class="action-icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
-                </span>
-                <h3>Pacientes y analítica</h3>
-                <p>Registro de pacientes con buscador y filtros, y la analítica completa de la clínica.</p>
-                <span class="action-go">Ver pacientes
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                </span>
-            </a>
+            <div class="kpi">
+                <div class="kpi-label">Por especialidad (año)</div>
+                <div class="kpi-value" id="kpiModulos">—</div>
+                <div class="kpi-delta" id="kpiModulosSub">Deportiva · Piso pélvico</div>
+            </div>
         </div>
 
         <h2 class="section-title">Últimos pacientes</h2>
@@ -455,12 +427,13 @@
 
             // Para comparar justo: el mes en curso contra los mismos días del mes anterior (1 al día de hoy)
             const diaHoy = hoy.getDate();
-            let enMes = 0, enMesAnt = 0, enMesAntMismosDias = 0, enAnio = 0;
+            let enMes = 0, enMesAnt = 0, enMesAntMismosDias = 0, enAnio = 0, anioDep = 0, anioPel = 0;
             reportes.forEach(r => {
                 const d = fechaDe(r);
                 if (!d) return;
                 if (d.getFullYear() === anio) {
                     enAnio++;
+                    if (r.tipo_reporte === 'piso_pelvico') anioPel++; else anioDep++;
                     if (d.getMonth() === mes) enMes++;
                 }
                 if (d.getFullYear() === anioMesAnt && d.getMonth() === mesAnt) {
@@ -475,6 +448,7 @@
             document.getElementById('kpiMesAnteriorSub').textContent = MESES[mesAnt].charAt(0).toUpperCase() + MESES[mesAnt].slice(1);
             document.getElementById('kpiPacientes').textContent = pacientes;
             document.getElementById('kpiAnio').textContent = enAnio;
+            document.getElementById('kpiModulos').textContent = `${anioDep} · ${anioPel}`;
             document.getElementById('kpiAnioSub').textContent = `Valoraciones en ${anio}`;
 
             const delta = document.getElementById('kpiMesDelta');
@@ -604,6 +578,6 @@
         }
     </script>
     <script src="temporadas.js?v=20261223_t9" defer></script>
-    <script src="diseno-2027.js?v=20261223_d4" defer></script>
+    <script src="diseno-2027.js?v=20261223_d7" defer></script>
 </body>
 </html>

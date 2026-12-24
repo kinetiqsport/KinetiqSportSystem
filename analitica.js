@@ -164,7 +164,7 @@
     const baseOpciones = () => ({
         responsive: true,
         maintainAspectRatio: false,
-        animation: { duration: 300 },
+        animation: { duration: 650, easing: 'easeOutQuart' },
         plugins: {
             legend: {
                 position: 'top',
@@ -172,9 +172,12 @@
                 labels: { usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 10, boxHeight: 10, color: COLORES.texto, font: { size: 12 } }
             },
             tooltip: {
-                backgroundColor: '#0F1A1F',
-                padding: 10,
-                cornerRadius: 8,
+                backgroundColor: 'rgba(15,26,31,.94)',
+                padding: { x: 12, y: 10 },
+                cornerRadius: 12,
+                caretSize: 6,
+                bodySpacing: 6,
+                usePointStyle: true,
                 titleFont: { weight: '700' },
                 displayColors: true,
                 boxPadding: 4
@@ -185,6 +188,19 @@
             y: { beginAtZero: true, grid: { color: COLORES.grid }, ticks: { color: COLORES.texto, precision: 0 }, border: { display: false } }
         }
     });
+
+    // Texto al centro de la dona (total)
+    const pluginCentro = {
+        id: 'centroTotal',
+        afterDraw(chart, _a, o) {
+            if (!o || !o.texto) return;
+            const { ctx, chartArea: a } = chart; const x = (a.left + a.right) / 2, y = (a.top + a.bottom) / 2;
+            ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#0F1A1F'; ctx.font = '800 30px "Plus Jakarta Sans", "Segoe UI", sans-serif'; ctx.fillText(o.texto, x, y - 6);
+            ctx.fillStyle = COLORES.texto; ctx.font = '600 12px "Plus Jakarta Sans", "Segoe UI", sans-serif'; ctx.fillText(o.sub || '', x, y + 16);
+            ctx.restore();
+        }
+    };
 
     function dibujar(id, config) {
         if (state.charts[id]) state.charts[id].destroy();
@@ -211,7 +227,7 @@
             data: {
                 labels: etiquetas,
                 datasets: [
-                    { label: 'Período seleccionado', data: meses.map(d => actual[clave(d)] || 0), borderColor: '#0A94B0', backgroundColor: 'rgba(10,148,176,0.10)', fill: true, tension: 0.35, borderWidth: 2, pointRadius: 3, pointHoverRadius: 6 },
+                    { label: 'Período seleccionado', data: meses.map(d => actual[clave(d)] || 0), borderColor: '#0A94B0', backgroundColor: (c) => { const a = c.chart.chartArea; if (!a) return 'rgba(10,148,176,0.12)'; const g = c.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom); g.addColorStop(0, 'rgba(10,148,176,0.34)'); g.addColorStop(1, 'rgba(10,148,176,0.01)'); return g; }, fill: true, tension: 0.35, borderWidth: 2, pointRadius: 3, pointHoverRadius: 6 },
                     { label: 'Mismo mes, año anterior', data: meses.map(d => previo[clave(d)] || 0), borderColor: COLORES.neutro, borderDash: [6, 5], borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, fill: false, tension: 0.35 }
                 ]
             },
@@ -235,14 +251,16 @@
         const opciones = baseOpciones();
         delete opciones.scales;
         opciones.plugins.legend = { display: false };
-        opciones.cutout = '68%';
+        opciones.cutout = '72%';
+        opciones.plugins.centroTotal = { texto: String(total), sub: 'pacientes' };
         dibujar('anChartFuentes', {
             type: 'doughnut',
             data: {
                 labels: FUENTES.map(f => f.label),
-                datasets: [{ data: FUENTES.map(f => conteo[f.key]), backgroundColor: FUENTES.map(f => f.color), borderColor: '#fff', borderWidth: 2, hoverOffset: 6 }]
+                datasets: [{ data: FUENTES.map(f => conteo[f.key]), backgroundColor: FUENTES.map(f => f.color), borderColor: '#fff', borderWidth: 3, borderRadius: 8, spacing: 2, hoverOffset: 8 }]
             },
-            options: opciones
+            options: opciones,
+            plugins: [pluginCentro]
         });
     }
 
@@ -297,7 +315,7 @@
                     backgroundColor: COLOR_PROFESIONAL[p] || COLORES.serie[i % COLORES.serie.length],
                     borderColor: '#fff',
                     borderWidth: { top: 2 },
-                    borderRadius: 4,
+                    borderRadius: 8,
                     borderSkipped: false,
                     maxBarThickness: 34
                 }))
@@ -330,8 +348,8 @@
             data: {
                 labels: RANGOS_EDAD.map(g => g.label),
                 datasets: [
-                    { label: 'Masculino', data: hombres.map(v => -v), backgroundColor: '#0A94B0', borderRadius: 4, borderSkipped: false, maxBarThickness: 26 },
-                    { label: 'Femenino', data: mujeres, backgroundColor: '#c2407a', borderRadius: 4, borderSkipped: false, maxBarThickness: 26 }
+                    { label: 'Masculino', data: hombres.map(v => -v), backgroundColor: '#0A94B0', borderRadius: 8, borderSkipped: false, maxBarThickness: 26 },
+                    { label: 'Femenino', data: mujeres, backgroundColor: '#c2407a', borderRadius: 8, borderSkipped: false, maxBarThickness: 26 }
                 ]
             },
             options: opciones

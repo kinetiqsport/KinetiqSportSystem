@@ -137,7 +137,7 @@ class ReportePisoPelvico {
         };
         
         const handleDelete = async (id) => {
-            if (!confirm('¿Eliminar este referido?')) return;
+            if (!(await Kinetiq.ui.confirmar({ titulo: '¿Eliminar este referido?', texto: 'Se quitará de la lista de opciones.', ok: 'Eliminar', peligro: true }))) return;
             try {
                 if (!window.supabaseClient) throw new Error('Supabase no disponible');
                 await window.supabaseClient.deleteReferido(id);
@@ -188,8 +188,8 @@ class ReportePisoPelvico {
         });
     }
 
-    handleDeleteReferido(id) {
-        if (!confirm('¿Eliminar este referido?')) return;
+    async handleDeleteReferido(id) {
+        if (!(await Kinetiq.ui.confirmar({ titulo: '¿Eliminar este referido?', texto: 'Se quitará de la lista de opciones.', ok: 'Eliminar', peligro: true }))) return;
         this.deleteReferido(id);
     }
 
@@ -642,9 +642,9 @@ class ReportePisoPelvico {
 
         const cleanBtns = document.querySelectorAll('.floating-sidebar button[type="reset"]');
         cleanBtns.forEach(btn => {
-            btn.addEventListener('click', (e) => {
+            btn.addEventListener('click', async (e) => {
                 e.preventDefault();
-                if (!Kinetiq.confirmarLimpiar()) return;
+                if (!(await Kinetiq.confirmarLimpiar())) return;
                 if (this.form) this.form.reset();
                 document.querySelectorAll('.field-filled, .field-missing').forEach(el => {
                     el.classList.remove('field-filled', 'field-missing');
@@ -1327,15 +1327,24 @@ class ReportePisoPelvico {
     }
 
     borrarAdjuntos() {
-        if (confirm('¿Estás seguro de que deseas eliminar los archivos adjuntos?')) {
-            this.adjuntos = [];
-            this.adjuntosEliminadosFlag = true;
-            document.getElementById('adjuntoInfo').style.display = 'none';
-            document.getElementById('adjuntoNombre').textContent = '';
-            const input = document.getElementById('pdfImagenInput');
-            if (input) input.value = '';
-            this.showAlert('✓ Archivos adjuntos eliminados', 'success');
-        }
+        // Se quitan de inmediato (el borrado real ocurre al guardar) y se puede deshacer desde el aviso
+        const previo = {
+            adjuntos: this.adjuntos, flag: this.adjuntosEliminadosFlag,
+            info: document.getElementById('adjuntoInfo')?.style.display, nombre: document.getElementById('adjuntoNombre')?.textContent
+        };
+        if (!(previo.adjuntos || []).length && !previo.nombre) return;
+        this.adjuntos = [];
+        this.adjuntosEliminadosFlag = true;
+        const info = document.getElementById('adjuntoInfo'); if (info) info.style.display = 'none';
+        const nom = document.getElementById('adjuntoNombre'); if (nom) nom.textContent = '';
+        const input = document.getElementById('pdfImagenInput'); if (input) input.value = '';
+        Kinetiq.ui.aviso('Adjuntos quitados (se eliminan al guardar)', { tipo: 'info', accion: { texto: 'Deshacer', fn: () => {
+            this.adjuntos = previo.adjuntos; this.adjuntosEliminadosFlag = previo.flag;
+            if (info) info.style.display = previo.info || '';
+            if (nom) nom.textContent = previo.nombre || '';
+            this.mostrarAdjuntosCargados?.();
+            Kinetiq.ui.aviso('Adjuntos restaurados', { tipo: 'success' });
+        } } });
     }
 
     handlePdfImagenSelect(event) {
@@ -1496,7 +1505,7 @@ class ReportePisoPelvico {
 
         if (!cedula) throw new Error('La cédula es obligatoria para guardar el reporte.');
 
-        Kinetiq.verificarCedulaAntesDeGuardar(this);
+        await Kinetiq.verificarCedulaAntesDeGuardar(this);
         // Esperar a que terminen de cargar los adjuntos de la valoración abierta
         await (this._adjuntosListos || Promise.resolve());
         if (this.reporteId && this.adjuntosCargaFallo && (this.adjuntos || []).length > 0) {
@@ -2212,18 +2221,7 @@ class ReportePisoPelvico {
     }
 
     showAlert(message, type = 'info') {
-        const existing = document.querySelector('.alert');
-        if (existing) existing.remove();
-
-        const alertDiv = document.createElement('div');
-        alertDiv.className = `alert alert-${type} show`;
-        alertDiv.textContent = message;
-        document.body.insertBefore(alertDiv, document.body.firstChild);
-        setTimeout(() => {
-            alertDiv.style.opacity = '0';
-            alertDiv.style.transition = 'opacity 0.3s ease';
-            setTimeout(() => alertDiv.remove(), 300);
-        }, type === 'error' || type === 'warning' ? 8000 : 3000);
+        Kinetiq.ui.aviso(String(message).replace(/^✓\s*/, ''), { tipo: type });
     }
 }
 

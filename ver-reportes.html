@@ -10,8 +10,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="env-config.js"></script>
     <script src="supabase-config.js?v=20261223_f2"></script>
-    <script src="kinetiq-common.js?v=20261223_f3"></script>
-    <script src="analitica.js?v=20261223_f2"></script>
+    <script src="kinetiq-common.js?v=20261223_f4"></script>
+    <script src="analitica.js?v=20261223_f3"></script>
     <script src="exportar-xlsx.js?v=20261027_v4"></script>
     <script src="auth-guard.js?v=20261023_v5"></script>
     <style>
@@ -550,6 +550,9 @@
         .pc-chip b { font-weight: 800; color: var(--ink); }
         .pc-chip.pain { background: var(--pain-bg, #FFF4E5); color: var(--pain-fg, #8A4B00); }
         .pc-chip.pain b { color: inherit; }
+        .pc-gauge { display: inline-block; width: 34px; height: 5px; border-radius: 5px; background: rgba(15,26,31,.12); margin-left: 7px; vertical-align: middle; overflow: hidden; }
+        .pc-gauge > i { display: block; height: 100%; border-radius: 5px; background: currentColor; }
+        .pc-rel { color: var(--ink-faint, #7A8A92); font-weight: 500; margin-left: 4px; }
         .pc-chip.alert { background: #FDECEC; color: #A93226; }
         .pc-note { font-size: 12.5px; color: var(--ink-soft); line-height: 1.5; }
         .pc-note b { color: var(--ink-2); }
@@ -747,7 +750,7 @@
     <meta name="theme-color" content="#087D94">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="diseno-2027.css?v=20261223_d4">
+    <link rel="stylesheet" href="diseno-2027.css?v=20261223_d10">
 </head>
 <body>
     <header class="topbar">
@@ -1583,7 +1586,7 @@
                 const eva = Kinetiq.evaDe(json);
                 if (eva !== null && eva >= 1 && eva <= 10) {
                     const c = COLORES_EVA[eva - 1];
-                    chips.push(`<span class="pc-chip pain" style="--pain-bg:${c}1F;--pain-fg:${c}">Dolor <b>${eva}/10</b></span>`);
+                    chips.push(`<span class="pc-chip pain" style="--pain-bg:${c}1F;--pain-fg:${c}" title="Dolor ${eva} de 10 (EVA)">Dolor <b>${eva}/10</b><i class="pc-gauge" aria-hidden="true"><i style="width:${eva * 10}%"></i></i></span>`);
                 }
 
                 if (this.getTipoReporte(reporte) !== 'piso_pelvico') {
@@ -1654,6 +1657,12 @@
                     const r = vals[idx];
                     const pelvic = tipoActivo === 'piso_pelvico';
                     card.className = 'patient-card' + (pelvic ? ' pelvic' : '');
+                    const relativoDe = (reg) => {
+                        const d = new Date(reg.fecha_creacion || reg.fecha_modificacion); if (isNaN(d)) return '';
+                        const dias = Math.floor((Date.now() - d.getTime()) / 86400000);
+                        if (dias <= 0) return 'hoy'; if (dias === 1) return 'ayer'; if (dias < 30) return `hace ${dias} d`;
+                        const m = Math.floor(dias / 30.4); return m < 12 ? `hace ${m} ${m === 1 ? 'mes' : 'meses'}` : `hace ${Math.floor(m / 12)} ${m < 24 ? 'año' : 'años'}`;
+                    };
                     const fecha = fechaDe(r);
                     const atendido = this.getAtendidoPor(r);
                     const modificado = r.modificado_por || this.getJson(r).modificado_por;
@@ -1689,7 +1698,7 @@
                             <div class="pc-main">
                                 <div class="pc-name-row">
                                     <div class="pc-name" title="${esc(nombreCompleto)}">${esc(nombreCompleto)}</div>
-                                    ${fecha ? `<span class="pc-date">${ICONO_FECHA}${esc(fecha)}</span>` : ''}
+                                    ${fecha ? `<span class="pc-date" title="${esc(fecha)}">${ICONO_FECHA}${esc(fecha)}<span class="pc-rel">· ${esc(relativoDe(r))}</span></span>` : ''}
                                 </div>
                                 <div class="pc-meta">${meta.join(' · ')}</div>
                                 <div class="pc-tabs">${tabs}</div>
@@ -2070,6 +2079,6 @@
         });
     </script>
     <script src="temporadas.js?v=20261223_t9" defer></script>
-    <script src="diseno-2027.js?v=20261223_d4" defer></script>
+    <script src="diseno-2027.js?v=20261223_d7" defer></script>
 </body>
 </html>
