@@ -155,6 +155,18 @@
         info.querySelector('.kq-paso-todo').addEventListener('click', () => { verTodo = !verTodo; pintar(); });
         // Si un campo oculto recibe el foco (p. ej. un campo obligatorio vacío), se muestra su paso
         form.addEventListener('focusin', e => { const i = pasos.findIndex(s => s.contains(e.target)); if (i >= 0 && i !== actual && activo()) ir(i, false); });
+        // Al marcar campos obligatorios vacíos, llevar al paso del primero (si no, el error quedaría oculto)
+        let pend = null;
+        new MutationObserver(() => {
+            if (!activo()) return;
+            clearTimeout(pend);
+            pend = setTimeout(() => {
+                const malo = form.querySelector('.field-missing, .field-error, .is-invalid');
+                if (!malo) return;
+                const i = pasos.findIndex(p => p.contains(malo));
+                if (i >= 0 && i !== actual) ir(i, false);
+            }, 60);
+        }).observe(form, { attributes: true, attributeFilter: ['class'], subtree: true });
         irAPaso = sec => { const i = pasos.indexOf(sec); if (i < 0 || !activo()) return false; ir(i); return true; };
         mq.addEventListener('change', pintar);
         pintar();
