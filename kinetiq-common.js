@@ -1227,7 +1227,91 @@
         });
     }
 
+    // ---------- Guardado sin conexión ----------
+    // Solo para valoraciones NUEVAS sin adjuntos: si no hay internet al guardar, quedan en este equipo (localStorage,
+    // separadas por usuario, igual que el borrador) y se envían solas al volver la conexión. Se borran al enviarse.
+    const sinConexion = (() => {
+        const PREFIJO = 'kinetiq_cola_';
+        const correo = () => (sessionStorage.getItem('userEmail') || '').toLowerCase();
+        const clave = () => PREFIJO + correo();
+        const leer = () => { try { return JSON.parse(localStorage.getItem(clave()) || '[]'); } catch (e) { return []; } };
+        const escribir = lista => {
+            try { if (lista.length) localStorage.setItem(clave(), JSON.stringify(lista)); else localStorage.removeItem(clave()); return true; }
+            catch (e) { return false; }
+        };
+        let sincronizando = false, avisadoError = false;
+
+        function esErrorDeRed(e) {
+            return !navigator.onLine || /failed to fetch|networkerror|load failed|network request failed|conexi[oó]n|timeout/i.test(String((e && e.message) || e));
+        }
+        function pendientes() { return correo() ? leer().length : 0; }
+        // registro: la fila lista para la tabla "reportes" (sin id)
+        function encolar(registro) {
+            if (!correo()) return false;
+            const lista = leer();
+            lista.push({ id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, registro });
+            return escribir(lista);
+        }
+        async function sincronizar() {
+            if (sincronizando || !navigator.onLine || !correo()) return 0;
+            const cliente = window.supabaseClient;
+            if (!cliente || !cliente.supabase) return 0;
+            let lista = leer();
+            if (!lista.length) return 0;
+            sincronizando = true;
+            let enviados = 0;
+            try {
+                for (const item of lista.slice()) {
+                    try {
+                        const r = item.registro;
+                        // Idempotente: si ya llegó (misma cédula y fecha de creación), no se duplica
+                        const { data: ya } = await cliente.supabase.from('reportes').select('id').eq('cedula', r.cedula).eq('fecha_creacion', r.fecha_creacion).limit(1);
+                        if (!(ya && ya.length)) await cliente.saveReporte(JSON.parse(JSON.stringify(r)));
+                        lista = leer().filter(x => x.id !== item.id); escribir(lista); enviados++;
+                    } catch (e) {
+                        if (esErrorDeRed(e)) break;
+                        console.error('Valoración pendiente rechazada:', e);
+                        if (!avisadoError) { avisadoError = true; ui.aviso('Una valoración guardada sin conexión no pudo enviarse. Sigue en este equipo; avisa a soporte.', { tipo: 'error', ms: 10000 }); }
+                    }
+                }
+            } finally { sincronizando = false; }
+            if (enviados) ui.aviso(`Se enviaron ${enviados} valoración${enviados === 1 ? '' : 'es'} guardada${enviados === 1 ? '' : 's'} sin conexión.`, { tipo: 'success' });
+            return enviados;
+        }
+        function iniciar() {
+            window.addEventListener('online', () => { setTimeout(sincronizar, 800); });
+            setInterval(() => { if (pendientes()) sincronizar(); }, 60000);
+            setTimeout(() => {
+                const n = pendientes();
+                if (!n) return;
+                if (navigator.onLine) sincronizar();
+                else ui.aviso(`Tienes ${n} valoración${n === 1 ? '' : 'es'} sin enviar. Se enviarán al volver internet.`, { tipo: 'warning' });
+            }, 3500);
+        }
+        return { esErrorDeRed, encolar, pendientes, sincronizar, iniciar };
+    })();
+
+    // Guarda en cola la valoración nueva que está en pantalla. Devuelve true si quedó guardada en este equipo.
+    function guardarSinConexion(app, { tipo }) {
+        if (app.reporteId || (app.adjuntos && app.adjuntos.length)) return false; // ediciones y adjuntos requieren conexión
+        const nombre = document.getElementById('nombre')?.value.trim() || '';
+        const apellido = document.getElementById('apellido')?.value.trim() || '';
+        const cedula = document.getElementById('cc')?.value.trim() || '';
+        if (!cedula) return false;
+        const correo = sessionStorage.getItem('userEmail') || null;
+        const atendidoPor = document.getElementById('atendidoPor')?.value?.trim() || null;
+        const ahora = new Date().toISOString();
+        const datos = app.collectFormData();
+        return sinConexion.encolar({
+            cedula, nombre, apellido, atendido_por: atendidoPor, modificado_por: correo, creado_por: correo, tipo_reporte: tipo,
+            reporte_json: { ...datos, atendidoPor, atendido_por: atendidoPor, modificado_por: correo, creado_por: correo },
+            fecha_creacion: ahora, fecha_modificacion: ahora
+        });
+    }
+
     window.Kinetiq = {
+        sinConexion,
+        guardarSinConexion,
         PROFESIONALES,
         MAX_ADJUNTO_MB,
         MAX_CARGA_MB,
@@ -1273,6 +1357,7 @@
         initEscalaDolor();
         initProgresoFormulario();
         initMayusculas();
+        sinConexion.iniciar();
         // En los formularios, dejar listo el logo liviano para el PDF
         if (document.getElementById('reportForm')) pdf.cargarLogo();
     }

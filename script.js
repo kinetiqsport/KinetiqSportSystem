@@ -1307,6 +1307,14 @@ class ReporteMedico {
             }, 1500);
         } catch (error) {
             console.error('Error en executeSaveReport:', error);
+            // Sin internet: la valoración nueva queda en este equipo y se envía sola al volver la conexión
+            if (Kinetiq.sinConexion.esErrorDeRed(error) && Kinetiq.guardarSinConexion(this, { tipo: 'pisada' })) {
+                this.resetConfirmModal();
+                Kinetiq.descartarBorrador();
+                this.showAlert('Sin conexión: la valoración quedó guardada en este equipo y se enviará sola al volver internet. No cierres sesión ni borres los datos del navegador hasta entonces.', 'warning');
+                setTimeout(() => { window.location.href = 'bienvenida.html'; }, 4500);
+                return;
+            }
             
             // Cerrar modal
             this.resetConfirmModal();
