@@ -112,6 +112,53 @@
         return { total: grupos.size, llenos };
     }
 
+    let irAPaso = null; // lo define initGuiado (celular)
+
+    // ---------- Formulario guiado (solo celular): una sección a la vez ----------
+    function initGuiado() {
+        const form = document.getElementById('reportForm');
+        if (!form || form.dataset.guiado) return;
+        const pasos = [...form.querySelectorAll(':scope > section.section')].filter(s => s.querySelector('.section-header h2'));
+        if (pasos.length < 2) return;
+        form.dataset.guiado = '1';
+        const titulo = s => { const t = s.querySelector('.section-header h2').textContent.trim(); return t.charAt(0) + t.slice(1).toLowerCase(); };
+        const info = document.createElement('div'); info.className = 'kq-paso-info';
+        info.innerHTML = '<span class="kq-paso-txt" aria-live="polite"></span><button type="button" class="kq-paso-todo"></button>';
+        const nav = document.createElement('div'); nav.className = 'kq-pasos';
+        nav.innerHTML = '<button type="button" class="kq-paso-ant">‹ Anterior</button><button type="button" class="kq-paso-sig">Siguiente ›</button>';
+        const progreso = form.querySelector('.form-progress');
+        if (progreso) progreso.after(info); else form.insertBefore(info, form.firstElementChild);
+        form.appendChild(nav);
+        const mq = window.matchMedia('(max-width: 768px)');
+        let actual = 0, verTodo = false;
+
+        const activo = () => mq.matches && !verTodo;
+        function pintar() {
+            const on = activo();
+            form.classList.toggle('kq-guiado', on);
+            pasos.forEach((s, i) => s.classList.toggle('kq-paso-oculto', on && i !== actual));
+            info.querySelector('.kq-paso-txt').textContent = `Paso ${actual + 1} de ${pasos.length} · ${titulo(pasos[actual])}`;
+            info.querySelector('.kq-paso-todo').textContent = verTodo ? 'Ver por pasos' : 'Ver todo';
+            info.hidden = !mq.matches;
+            nav.querySelector('.kq-paso-ant').disabled = actual === 0;
+            const sig = nav.querySelector('.kq-paso-sig');
+            sig.disabled = actual === pasos.length - 1;
+            sig.textContent = actual === pasos.length - 1 ? 'Último paso: usa Guardar' : 'Siguiente ›';
+        }
+        function ir(i, subir = true) {
+            actual = Math.max(0, Math.min(pasos.length - 1, i));
+            pintar();
+            if (subir) { const y = (progreso ? progreso.getBoundingClientRect().bottom : info.getBoundingClientRect().top) + window.scrollY - (progreso ? progreso.offsetHeight : 0) - 8; window.scrollTo({ top: Math.max(0, y), behavior: 'auto' }); }
+        }
+        nav.querySelector('.kq-paso-ant').addEventListener('click', () => ir(actual - 1));
+        nav.querySelector('.kq-paso-sig').addEventListener('click', () => ir(actual + 1));
+        info.querySelector('.kq-paso-todo').addEventListener('click', () => { verTodo = !verTodo; pintar(); });
+        // Si un campo oculto recibe el foco (p. ej. un campo obligatorio vacío), se muestra su paso
+        form.addEventListener('focusin', e => { const i = pasos.findIndex(s => s.contains(e.target)); if (i >= 0 && i !== actual && activo()) ir(i, false); });
+        irAPaso = sec => { const i = pasos.indexOf(sec); if (i < 0 || !activo()) return false; ir(i); return true; };
+        mq.addEventListener('change', pintar);
+        pintar();
+    }
     function initProgresoFormulario() {
         const form = document.getElementById('reportForm');
         if (!form || form.querySelector('.form-progress')) return;
@@ -140,6 +187,7 @@
             pill.className = 'form-progress-pill';
             pill.innerHTML = `<span class="pill-check" aria-hidden="true"></span><span class="pill-text">${escapeHtml(corto)}</span>`;
             pill.addEventListener('click', () => {
+                if (irAPaso && irAPaso(sec)) return;
                 const y = sec.getBoundingClientRect().top + window.scrollY - nav.offsetHeight - 12;
                 window.scrollTo({ top: y, behavior: 'smooth' });
             });
@@ -1356,6 +1404,7 @@
         initBotonesOpciones();
         initEscalaDolor();
         initProgresoFormulario();
+        initGuiado();
         initMayusculas();
         sinConexion.iniciar();
         // En los formularios, dejar listo el logo liviano para el PDF

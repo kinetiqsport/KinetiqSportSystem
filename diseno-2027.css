@@ -487,3 +487,16 @@ body.kq-dlg-abierto { overflow: hidden; }
 .kq-mapa-cols { grid-template-columns: 1fr !important; }
 .kq-mapa-figuras .kq-fig { max-width: 190px; }
 .kq-mapa-det { border-top: 1px solid #e3e9ec; padding-top: 12px; }
+
+/* Formulario guiado (celular) */
+.kq-paso-info, .kq-pasos { display: none; }
+@media (max-width: 768px) {
+  .kq-paso-info { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 12px; padding: 10px 14px; border-radius: 12px; background: color-mix(in oklab, var(--primary-color, #087D94) 9%, white); font: 700 13.5px "Plus Jakarta Sans", sans-serif; color: #0d3a45; }
+  .kq-paso-info[hidden] { display: none; }
+  .kq-paso-todo { border: 0; background: transparent; color: var(--primary-color, #087D94); font: 800 13px "Plus Jakarta Sans", sans-serif; padding: 8px 4px; min-height: 36px; cursor: pointer; text-decoration: underline; }
+  .kq-guiado > section.section.kq-paso-oculto { display: none !important; }
+  .kq-guiado .kq-pasos { display: flex; gap: 10px; margin: 16px 0 8px; }
+  .kq-pasos button { flex: 1; min-height: 50px; border-radius: 14px; border: 1.5px solid #d3dde1; background: #fff; font: 800 15px "Plus Jakarta Sans", sans-serif; color: #26363d; cursor: pointer; }
+  .kq-pasos .kq-paso-sig { background: var(--primary-color, #087D94); border-color: var(--primary-color, #087D94); color: #fff; }
+  .kq-pasos button:disabled { opacity: .45; cursor: default; }
+}
